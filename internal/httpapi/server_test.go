@@ -34,8 +34,10 @@ func TestHealth(t *testing.T) {
 
 func TestProfileRoundTrip(t *testing.T) {
 	h := testHandler(t)
+	createReq := httptest.NewRequest(http.MethodPost, "/api/profiles", strings.NewReader(`{"id":"demo","name":"Test"}`))
+	createReq.Header.Set("Content-Type", "application/json")
 	create := httptest.NewRecorder()
-	h.ServeHTTP(create, httptest.NewRequest(http.MethodPost, "/api/profiles", strings.NewReader(`{"id":"demo","name":"Test"}`)))
+	h.ServeHTTP(create, createReq)
 	if create.Code != http.StatusCreated {
 		t.Fatalf("create status=%d body=%s", create.Code, create.Body.String())
 	}
