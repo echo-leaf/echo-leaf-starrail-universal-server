@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "versions": [
+    {
+      "id": "5.0",
+      "status": "unsupported",
+      "capabilities": [],
+      "notes": "Placeholder metadata only. No verified protocol adapter or client integration test is included."
+    }
+  ]
+}
