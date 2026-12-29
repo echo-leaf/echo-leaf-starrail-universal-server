@@ -61,3 +61,41 @@ jobs:
           path: dist/sus-linux-arm64
           if-no-files-found: error
           retention-days: 30
+
+  build-android:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: arm64
+            goarch: arm64
+          - arch: armv7
+            goarch: arm
+          - arch: x86_64
+            goarch: amd64
+          - arch: x86
+            goarch: 386
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.26.x"
+      - name: Build Android binary
+        env:
+          GOOS: android
+          GOARCH: ${{ matrix.goarch }}
+          CGO_ENABLED: "0"
+          GOARM: "7"
+        run: |
+          mkdir -p dist
+          go build -trimpath -ldflags="-s -w" -o dist/sus-android-${{ matrix.arch }} ./cmd/server
+      - name: Upload Android artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: sus-android-${{ matrix.arch }}
+          path: dist/sus-android-${{ matrix.arch }}
+          if-no-files-found: error
+          retention-days: 30
