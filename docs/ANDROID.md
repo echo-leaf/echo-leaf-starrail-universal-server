@@ -24,6 +24,7 @@ cd echo-leaf-starrail-universal-server
 
 ```sh
 go test ./...
+go vet ./...
 go run ./cmd/server
 ```
 
@@ -36,7 +37,18 @@ go build -o sus ./cmd/server
 ./sus
 ```
 
-The default data directory is `data`. Set `SUS_DATA_DIR` to choose another directory. The default bind address is loopback only (`127.0.0.1:8787`); do not expose the service to public networks without adding authentication, TLS, and appropriate access controls.
+The default data directory is `data`. Set `SUS_DATA_DIR` to choose another directory. The default bind address is loopback only (`127.0.0.1:8787`); do not expose the service to public networks without adding authentication, TLS, rate limiting, and appropriate access controls.
+
+## 5. Player profile API smoke test
+
+In a second Termux session while the server is running:
+
+```sh
+curl -X PUT http://127.0.0.1:8787/api/player-profiles/demo \
+  -H 'Content-Type: application/json' \
+  -d '{"schema_version":2,"id":"demo","level":1,"characters":[],"equipment":[],"inventory":[]}'
+curl http://127.0.0.1:8787/api/player-profiles/demo
+```
 
 ## Notes
 
