@@ -66,6 +66,10 @@ The roadmap prioritizes Android runtime proof, an adapter lifecycle, exact clien
 - Roadmap: docs/ROADMAP.md
 - Compatibility policy: docs/COMPATIBILITY.md
 
+## Official policy boundary
+
+The publisher's published Honkai: Star Rail creator guidance says private servers and protocol-based redirection are not permitted without separate written authorization. SUS therefore does not implement or integrate an HSR private server, client redirector, modified-client login flow, or copied game assets/protocols. The project remains a generic Android process host and independent simulation/test framework. See docs/RESEARCH-ANDROID-COMPATIBILITY.md.
+
 ## Safety and scope
 
 SUS focuses on a generic, independently implemented framework, test fixtures, and documented compatibility metadata. It does not include copyrighted game assets, account credential collection, anti-cheat bypasses, DRM circumvention, or unauthorized access mechanisms. Protocol work must stay within lawful authorization and public documentation or a user-owned test environment.
