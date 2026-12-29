@@ -53,12 +53,10 @@ The roadmap is mobile-host-first and evidence-based. SUS is a hosting/control pl
 - [ ] Run a separately licensed candidate in ARM64 PRoot only if native Termux dependencies prevent execution; do not merge third-party code/assets without license review.
 - [ ] Verify Android-client connectivity separately from Android server hosting.
 
-## Stage 5 — Authorized version adapter
-- [ ] Select one target client build with public documentation or explicit authorization.
-- [ ] Implement only documented/authorized data and message contracts.
-- [ ] Add fixture-based regression tests before enabling the adapter.
-- [ ] Keep incompatible client builds isolated behind their own adapters.
-- [ ] Mark a version tested only after repeatable client integration succeeds.
+## Stage 5 — Independent simulation and test harness
+- [ ] Build a self-contained turn-based demo protocol with original data and no HSR client compatibility.
+- [ ] Add fixture-based regression tests and deterministic gameplay simulations.
+- [ ] Keep any future third-party integration disabled unless the owner has explicit written authorization and the license permits it.
 
 ## Stage 6 — Product experience
 - [ ] Local Android status/diagnostic UI.
@@ -68,7 +66,7 @@ The roadmap is mobile-host-first and evidence-based. SUS is a hosting/control pl
 ## Scope notes
 - The generic simulation module is an example fixture, not a compatibility milestone.
 - A server process running on Android does not prove Android game-client compatibility.
-- Version 5.0 remains unsupported by SUS; no current SUS adapter or client integration test proves otherwise.
+- SUS will not claim or pursue HSR 5.0 private-server compatibility absent explicit written authorization; no current adapter or client integration test exists.
 - Android ABI cross-builds are not device support guarantees.
 - No project is considered fully compatible without named-build integration tests and per-feature regression evidence.
 - See RESEARCH-ANDROID-COMPATIBILITY.md.
