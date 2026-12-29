@@ -27,13 +27,13 @@ type Config struct {
 }
 
 type Snapshot struct {
-	Configured  bool       `json:"configured"`
-	Running     bool       `json:"running"`
-	PID         int        `json:"pid,omitempty"`
-	StartedAt   *time.Time `json:"started_at,omitempty"`
-	ExitCode    *int       `json:"exit_code,omitempty"`
-	LastError   string     `json:"last_error,omitempty"`
-	LogTail     string     `json:"log_tail,omitempty"`
+	Configured bool       `json:"configured"`
+	Running    bool       `json:"running"`
+	PID        int        `json:"pid,omitempty"`
+	StartedAt  *time.Time `json:"started_at,omitempty"`
+	ExitCode   *int       `json:"exit_code,omitempty"`
+	LastError  string     `json:"last_error,omitempty"`
+	LogTail    string     `json:"log_tail,omitempty"`
 }
 
 type Manager struct {
