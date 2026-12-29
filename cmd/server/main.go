@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"log/slog"
 	"net"
@@ -14,6 +15,7 @@ import (
 
 	"github.com/echo-leaf/echo-leaf-starrail-universal-server/internal/httpapi"
 	"github.com/echo-leaf/echo-leaf-starrail-universal-server/internal/store"
+	"github.com/echo-leaf/echo-leaf-starrail-universal-server/internal/supervisor"
 	"github.com/echo-leaf/echo-leaf-starrail-universal-server/internal/versioning"
 )
 
@@ -42,9 +44,35 @@ func main() {
 		os.Exit(1)
 	}
 
+	var engine *supervisor.Manager
+	controlToken := os.Getenv("SUS_CONTROL_TOKEN")
+	if enginePath := os.Getenv("SUS_ENGINE_PATH"); enginePath != "" {
+		if len(controlToken) < 32 {
+			logger.Error("SUS_CONTROL_TOKEN must contain at least 32 characters when an engine is configured")
+			os.Exit(1)
+		}
+		var args []string
+		if rawArgs := os.Getenv("SUS_ENGINE_ARGS_JSON"); rawArgs != "" {
+			if err := json.Unmarshal([]byte(rawArgs), &args); err != nil {
+				logger.Error("SUS_ENGINE_ARGS_JSON must be a JSON string array", "error", err)
+				os.Exit(1)
+			}
+		}
+		engine, err = supervisor.New(supervisor.Config{
+			Executable: enginePath,
+			Args:       args,
+			Dir:        os.Getenv("SUS_ENGINE_DIR"),
+		})
+		if err != nil {
+			logger.Error("configure managed engine", "error", err)
+			os.Exit(1)
+		}
+		logger.Info("managed engine configured", "executable", enginePath, "args_count", len(args))
+	}
+
 	server := &http.Server{
 		Addr:              addr,
-		Handler:           httpapi.New(profiles, manifest),
+		Handler:           httpapi.NewWithEngine(profiles, manifest, engine, controlToken),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -65,6 +93,7 @@ func main() {
 	case err := <-errCh:
 		if err != nil && !errors.Is(err, http.ErrServerClosed) {
 			logger.Error("HTTP server stopped unexpectedly", "error", err)
+			if engine != nil { if closeErr := engine.Close(); closeErr != nil { logger.Error("managed engine shutdown failed", "error", closeErr) } }
 			os.Exit(1)
 		}
 	case <-ctx.Done():
@@ -77,6 +106,13 @@ func main() {
 				logger.Error("force close failed", "error", closeErr)
 			}
 			os.Exit(1)
+		}
+		if engine != nil {
+			if err := engine.Close(); err != nil {
+				logger.Error("managed engine shutdown failed", "error", err)
+			} else {
+				logger.Info("managed engine stopped")
+			}
 		}
 		logger.Info("SUS server stopped cleanly")
 	}
