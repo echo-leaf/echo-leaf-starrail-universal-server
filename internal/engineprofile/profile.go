@@ -15,6 +15,7 @@ var (
 	idPattern  = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,61}[a-z0-9]$`)
 	shaPattern = regexp.MustCompile(`^[a-fA-F0-9]{64}$`)
 )
+
 type Profile struct {
 	SchemaVersion int          `json:"schema_version"`
 	ID            string       `json:"id"`
