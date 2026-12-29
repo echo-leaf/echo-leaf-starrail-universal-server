@@ -26,7 +26,7 @@ The roadmap is mobile-host-first and evidence-based. SUS is a hosting/control pl
 
 ## Stage 2 — Mobile process hosting
 - [x] Implement supervisor core with start/stop, bounded logs, exit status, and interrupt-then-kill timeout.
-- [ ] Wire supervisor to a token-protected local management API and expose restart/status controls.
+- [x] Wire supervisor to bearer-token-protected local status/start/stop/restart routes (requires a 32+ character secret; loopback bind remains enforced).
 - [ ] Add storage preflight, free-space checks, ABI detection, and actionable runtime diagnostics.
 - [ ] Test foreground/background behavior and recovery on named Android versions and vendors.
 
@@ -38,8 +38,9 @@ The roadmap is mobile-host-first and evidence-based. SUS is a hosting/control pl
 - [ ] Reject unknown client builds instead of guessing compatibility.
 
 ## Stage 4 — Engine integration
-- [ ] Review a candidate engine's license, runtime dependencies, exact client build, and resource requirements.
-- [ ] Run the candidate in ARM64 PRoot as a separate proof of concept; do not merge its code or assets without a license review.
+- [ ] Review a candidate engine's license, runtime dependencies, exact client build, and resource requirements; prioritize a native Termux proof of concept before PRoot.
+- [ ] Test a legally usable engine on native Termux ARM64; treat the historical LunarCore-on-Android guide as a method reference only, not proof of current client support.
+- [ ] Run a separately licensed candidate in ARM64 PRoot only if native Termux dependencies prevent execution; do not merge third-party code/assets without license review.
 - [ ] Verify Android-client connectivity separately from Android server hosting.
 
 ## Stage 5 — Authorized version adapter
