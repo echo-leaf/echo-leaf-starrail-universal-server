@@ -7,7 +7,7 @@ SUS is an experimental, compatibility-first server framework scaffold. It separa
 ## Current engineering features
 
 - Go HTTP management API using the standard library.
-- Health and version metadata endpoints.
+- Health, runtime-diagnostics, and version metadata endpoints.
 - JSON-backed profile storage and typed generic player profile schema.
 - Explicit v1-to-v2 migration with backup listing and restore.
 - Pluggable adapter registry contract (no production adapter is included).
@@ -33,7 +33,7 @@ Requires Go 1.26 or newer:
     go vet ./...
     go run ./cmd/server
 
-The service listens on 127.0.0.1:8787 by default. This is a local management API, not a game gateway.
+The service listens on 127.0.0.1:8787 by default. This is a local management API, not a game gateway. Runtime diagnostics are available at `/api/runtime`.
 
 Environment variables:
 - SUS_ADDR: listen address (default 127.0.0.1:8787; non-loopback addresses are rejected).
