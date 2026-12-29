@@ -10,7 +10,6 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/echo-leaf/echo-leaf-starrail-universal-server/internal/supervisor"
 
 	"github.com/echo-leaf/echo-leaf-starrail-universal-server/internal/player"
 	"github.com/echo-leaf/echo-leaf-starrail-universal-server/internal/runtimeinfo"
@@ -24,8 +23,8 @@ const maxJSONBodyBytes = 1 << 20
 type Server struct {
 	profiles store.Profiles
 	manifest versioning.Manifest
-	engine   processManager
-	token    string
+	engine       processManager
+	controlToken string
 	mux      *http.ServeMux
 }
 
@@ -34,7 +33,7 @@ func New(profiles store.Profiles, manifest versioning.Manifest) http.Handler {
 }
 
 func NewWithControl(profiles store.Profiles, manifest versioning.Manifest, engine processManager, token string) http.Handler {
-	s := &Server{profiles: profiles, manifest: manifest, engine: engine, token: token, mux: http.NewServeMux()}
+	s := &Server{profiles: profiles, manifest: manifest, engine: engine, controlToken: token, mux: http.NewServeMux()}
 	s.routes()
 	return withRequestLogging(withPanicRecovery(withRequestID(s.mux)))
 }
