@@ -26,7 +26,9 @@ func (s *Server) authorizeEngine(w http.ResponseWriter, r *http.Request) bool {
 }
 
 func (s *Server) engineStatus(w http.ResponseWriter, r *http.Request) {
-	if !s.authorizeEngine(w, r) { return }
+	if !s.authorizeEngine(w, r) {
+		return
+	}
 	if s.engine == nil {
 		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "no engine executable is configured"})
 		return
@@ -42,7 +44,9 @@ func (s *Server) engineStart(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := s.engine.Start(); err != nil {
 		status := http.StatusInternalServerError
-		if errors.Is(err, supervisor.ErrAlreadyRunning) { status = http.StatusConflict }
+		if errors.Is(err, supervisor.ErrAlreadyRunning) {
+			status = http.StatusConflict
+		}
 		writeJSON(w, status, map[string]string{"error": err.Error()})
 		return
 	}
