@@ -19,6 +19,11 @@
 - [x] Structured JSON logging and graceful HTTP server shutdown.
 - [x] Refuse non-loopback binds until authentication and TLS are implemented.
 - [x] GitHub Actions workflow for Go formatting, vet, and tests.
+- [x] Per-request IDs returned in X-Request-ID.
+- [x] HTTP request logging with status, response size, and duration.
+- [x] Panic recovery with generic client error response.
+- [x] JSON write endpoints enforce application/json and a 1 MiB body limit.
+- [x] Oversized JSON requests return HTTP 413; malformed JSON returns HTTP 400.
 
 ## Remaining implementation stages
 - [ ] Authentication and authorization for trusted remote access.
@@ -27,9 +32,8 @@
 - [ ] Deterministic simulation extensions: effects, cooldowns, teams, battle state persistence, and replay fixtures.
 - [ ] Adapter lifecycle, capability negotiation, and compatibility test harness.
 - [ ] Integration fixtures for explicitly authorized test clients.
-- [ ] Browser-based admin dashboard after API behavior is stable.
-- [ ] Verify CI results and fix any build/test failures.
 - [ ] Document and test an end-to-end Android Termux build on ARM64.
+- [ ] Browser-based admin dashboard after API behavior is stable.
 
 ## Compatibility gate
 A version can only be marked `tested` after a named client build passes repeatable integration tests. Until then it must remain `unsupported` or `experimental`. The current code is a generic server framework scaffold, not a playable private server.
