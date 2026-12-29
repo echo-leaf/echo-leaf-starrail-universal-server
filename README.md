@@ -13,6 +13,7 @@ SUS is an experimental Android hosting/control plane and compatibility evidence 
 - Pluggable adapter registry contract (no production adapter is included).
 - Example deterministic turn-based simulation package (not game logic).
 - Structured JSON logs, request IDs, panic recovery, bounded JSON input, and graceful shutdown.
+- Tested process-supervisor core for an explicitly configured external engine: start/stop, bounded log tail, PID, exit status, and stop timeout.
 - Loopback-only bind guard until authentication and TLS are implemented.
 - GitHub Actions checks for Go 1.26 and 1.27, formatting, vet, tests, and separate Android/Linux ARM64 cross-build artifacts.
 
