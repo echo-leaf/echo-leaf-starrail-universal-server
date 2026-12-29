@@ -8,9 +8,9 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/echo-leaf/echo-leaf-universal-server/internal/player"
-	"github.com/echo-leaf/echo-leaf-universal-server/internal/store"
-	"github.com/echo-leaf/echo-leaf-universal-server/internal/versioning"
+	"github.com/echo-leaf/echo-leaf-starrail-universal-server/internal/player"
+	"github.com/echo-leaf/echo-leaf-starrail-universal-server/internal/store"
+	"github.com/echo-leaf/echo-leaf-starrail-universal-server/internal/versioning"
 )
 
 const maxJSONBodyBytes = 1 << 20
