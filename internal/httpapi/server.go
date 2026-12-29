@@ -155,8 +155,20 @@ func (s *Server) getPlayerProfile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if string(encoded) != string(raw) {
+		// Preserve the exact prior bytes before replacing a legacy record.
+		// A backup is written once and is never overwritten by later reads.
+		backupKey := "player-backup:" + id + ":schema-v1"
+		if _, exists, err := s.profiles.Get(backupKey); err != nil {
+			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "could not check migration backup"})
+			return
+		} else if !exists {
+			if err := s.profiles.Put(backupKey, raw); err != nil {
+				writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "could not back up legacy profile; migration was not applied"})
+				return
+			}
+		}
 		if err := s.profiles.Put("player:"+id, encoded); err != nil {
-			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "profile migrated in memory but could not be persisted"})
+			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "profile backup saved but migrated profile could not be persisted"})
 			return
 		}
 	}
