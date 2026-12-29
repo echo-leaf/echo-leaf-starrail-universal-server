@@ -23,9 +23,15 @@ func NewRegistry() *Registry {
 }
 
 func (r *Registry) Register(a Adapter) error {
-	if a == nil { return errors.New("adapter is nil") }
-	if a.Version() == "" { return errors.New("adapter version is required") }
-	if a.Name() == "" { return errors.New("adapter name is required") }
+	if a == nil {
+		return errors.New("adapter is nil")
+	}
+	if a.Version() == "" {
+		return errors.New("adapter version is required")
+	}
+	if a.Name() == "" {
+		return errors.New("adapter name is required")
+	}
 	if _, exists := r.items[a.Version()]; exists {
 		return fmt.Errorf("adapter for version %q already registered", a.Version())
 	}
@@ -40,7 +46,9 @@ func (r *Registry) Get(version string) (Adapter, bool) {
 
 func (r *Registry) Versions() []string {
 	versions := make([]string, 0, len(r.items))
-	for version := range r.items { versions = append(versions, version) }
+	for version := range r.items {
+		versions = append(versions, version)
+	}
 	sort.Strings(versions)
 	return versions
 }
