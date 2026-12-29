@@ -13,6 +13,7 @@ import (
 	"github.com/echo-leaf/echo-leaf-starrail-universal-server/internal/player"
 	"github.com/echo-leaf/echo-leaf-starrail-universal-server/internal/runtimeinfo"
 	"github.com/echo-leaf/echo-leaf-starrail-universal-server/internal/store"
+	"github.com/echo-leaf/echo-leaf-starrail-universal-server/internal/supervisor"
 	"github.com/echo-leaf/echo-leaf-starrail-universal-server/internal/versioning"
 )
 
@@ -21,11 +22,17 @@ const maxJSONBodyBytes = 1 << 20
 type Server struct {
 	profiles store.Profiles
 	manifest versioning.Manifest
+	engine   processManager
+	token    string
 	mux      *http.ServeMux
 }
 
 func New(profiles store.Profiles, manifest versioning.Manifest) http.Handler {
-	s := &Server{profiles: profiles, manifest: manifest, mux: http.NewServeMux()}
+	return NewWithControl(profiles, manifest, nil, "")
+}
+
+func NewWithControl(profiles store.Profiles, manifest versioning.Manifest, engine processManager, token string) http.Handler {
+	s := &Server{profiles: profiles, manifest: manifest, engine: engine, token: token, mux: http.NewServeMux()}
 	s.routes()
 	return withRequestLogging(withPanicRecovery(withRequestID(s.mux)))
 }
@@ -35,6 +42,10 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("GET /api/runtime", s.runtime)
 	s.mux.HandleFunc("GET /api/versions", s.versions)
 	s.mux.HandleFunc("GET /api/versions/{version}", s.version)
+	s.mux.HandleFunc("GET /api/engine/status", requireControlToken(s.token, s.engineStatus))
+	s.mux.HandleFunc("POST /api/engine/start", requireControlToken(s.token, s.engineStart))
+	s.mux.HandleFunc("POST /api/engine/stop", requireControlToken(s.token, s.engineStop))
+	s.mux.HandleFunc("POST /api/engine/restart", requireControlToken(s.token, s.engineRestart))
 	s.mux.HandleFunc("POST /api/profiles", s.createProfile)
 	s.mux.HandleFunc("GET /api/profiles/{id}", s.getProfile)
 	s.mux.HandleFunc("PUT /api/player-profiles/{id}", s.putPlayerProfile)
