@@ -15,7 +15,9 @@ SUS is an experimental, version-adaptable server framework scaffold. It currentl
 - Validated, schema-versioned version manifest; the API reads version status from this manifest.
 - Adapter registry contract for isolated version-specific implementations.
 - Generic player profile structures for characters, equipment, and inventory.
-- Explicit player profile schema migration from v1 to v2, with a pre-migration backup stored under a separate key.
+- Explicit player profile schema migration from v1 to v2, with backup listing and restore endpoints.
+- Deterministic generic turn-based simulation module (strike, guard, heal) with repeatable ordering.
+- Structured JSON logs, graceful shutdown, and a loopback-only bind guard until authentication/TLS are implemented.
 - Unit tests for manifest validation, storage persistence, player migration, and HTTP API basics.
 - GitHub Actions workflow for formatting, static analysis, and tests.
 
@@ -53,7 +55,11 @@ Read a profile (supported v1 records are migrated to v2 on read, after a one-tim
 curl http://127.0.0.1:8787/api/player-profiles/demo
 ```
 
-Migration backups are kept in the JSON store using the key prefix `player-backup:`. This is a development storage mechanism, not a substitute for an external backup strategy.
+Migration backups are kept in the JSON store using the key prefix `player-backup:`. List them with `GET /api/player-profiles/{id}/backups` and restore the preserved v1 record with `POST /api/player-profiles/{id}/restore`. The next read runs the validated migration again. This is a development storage mechanism, not a substitute for an external backup strategy.
+
+## Generic simulation module
+
+The independent `internal/sim` package provides deterministic turn resolution for generic actors with strike, guard, and heal actions. It is a framework test module, not a reproduction of any game's proprietary combat rules.
 
 ## Android / Termux
 
