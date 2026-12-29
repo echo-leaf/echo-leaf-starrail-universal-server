@@ -31,6 +31,8 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("GET /api/profiles/{id}", s.getProfile)
 	s.mux.HandleFunc("PUT /api/player-profiles/{id}", s.putPlayerProfile)
 	s.mux.HandleFunc("GET /api/player-profiles/{id}", s.getPlayerProfile)
+	s.mux.HandleFunc("GET /api/player-profiles/{id}/backups", s.listPlayerBackups)
+	s.mux.HandleFunc("POST /api/player-profiles/{id}/restore", s.restorePlayerBackup)
 }
 
 func (s *Server) health(w http.ResponseWriter, _ *http.Request) {
@@ -173,6 +175,51 @@ func (s *Server) getPlayerProfile(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	writeJSON(w, http.StatusOK, profile)
+}
+
+
+func (s *Server) listPlayerBackups(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	prefix := "player-backup:" + id + ":"
+	keys, err := s.profiles.List(prefix)
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "could not list player backups"})
+		return
+	}
+	backups := make([]map[string]string, 0, len(keys))
+	for _, key := range keys {
+		backups = append(backups, map[string]string{
+			"key": key,
+			"schema": strings.TrimPrefix(key, prefix),
+		})
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"id": id, "backups": backups})
+}
+
+// restorePlayerBackup restores the preserved v1 bytes. The next profile read
+// will run the normal validated migration path again, preserving the backup.
+func (s *Server) restorePlayerBackup(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	key := "player-backup:" + id + ":schema-v1"
+	raw, ok, err := s.profiles.Get(key)
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "could not read player backup"})
+		return
+	}
+	if !ok {
+		writeJSON(w, http.StatusNotFound, map[string]string{"error": "v1 backup not found"})
+		return
+	}
+	profile, err := player.Migrate(raw)
+	if err != nil || profile.ID != id {
+		writeJSON(w, http.StatusConflict, map[string]string{"error": "backup failed validation; active profile was not changed"})
+		return
+	}
+	if err := s.profiles.Put("player:"+id, raw); err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "could not restore backup"})
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"id": id, "restored": true, "source": "schema-v1"})
 }
 
 func writeJSON(w http.ResponseWriter, status int, value any) {
