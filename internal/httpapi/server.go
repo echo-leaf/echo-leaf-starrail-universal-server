@@ -2,14 +2,18 @@ package httpapi
 
 import (
 	"encoding/json"
+	"errors"
 	"io"
+	"mime"
 	"net/http"
 	"strings"
 
-	"github.com/echo-leaf/echo-leaf-starrail-universal-server/internal/player"
-	"github.com/echo-leaf/echo-leaf-starrail-universal-server/internal/store"
-	"github.com/echo-leaf/echo-leaf-starrail-universal-server/internal/versioning"
+	"github.com/echo-leaf/echo-leaf-universal-server/internal/player"
+	"github.com/echo-leaf/echo-leaf-universal-server/internal/store"
+	"github.com/echo-leaf/echo-leaf-universal-server/internal/versioning"
 )
+
+const maxJSONBodyBytes = 1 << 20
 
 type Server struct {
 	profiles store.Profiles
@@ -20,7 +24,7 @@ type Server struct {
 func New(profiles store.Profiles, manifest versioning.Manifest) http.Handler {
 	s := &Server{profiles: profiles, manifest: manifest, mux: http.NewServeMux()}
 	s.routes()
-	return s.mux
+	return withPanicRecovery(withRequestLogging(withRequestID(s.mux)))
 }
 
 func (s *Server) routes() {
@@ -42,7 +46,7 @@ func (s *Server) health(w http.ResponseWriter, _ *http.Request) {
 func (s *Server) versions(w http.ResponseWriter, _ *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{
 		"schema_version": s.manifest.SchemaVersion,
-		"versions": s.manifest.Sorted(),
+		"versions":       s.manifest.Sorted(),
 	})
 }
 
@@ -56,18 +60,15 @@ func (s *Server) version(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) createProfile(w http.ResponseWriter, r *http.Request) {
-	body := http.MaxBytesReader(w, r.Body, 1<<20)
-	defer body.Close()
-	raw, err := io.ReadAll(body)
-	if err != nil || !json.Valid(raw) {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "body must be valid JSON (max 1 MiB)"})
+	raw, ok := readJSONBody(w, r)
+	if !ok {
 		return
 	}
 	var profile struct {
 		ID string `json:"id"`
 	}
 	if err := json.Unmarshal(raw, &profile); err != nil || strings.TrimSpace(profile.ID) == "" {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "profile id is required"})
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "profile id is required and body must be valid JSON"})
 		return
 	}
 	if err := s.profiles.Put(profile.ID, raw); err != nil {
@@ -94,18 +95,14 @@ func (s *Server) getProfile(w http.ResponseWriter, r *http.Request) {
 }
 
 // putPlayerProfile validates and stores a typed generic player profile.
-// A separate key namespace keeps these records isolated from legacy generic profiles.
 func (s *Server) putPlayerProfile(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	if strings.TrimSpace(id) == "" {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "profile id is required"})
 		return
 	}
-	body := http.MaxBytesReader(w, r.Body, 1<<20)
-	defer body.Close()
-	raw, err := io.ReadAll(body)
-	if err != nil {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "body too large or unreadable (max 1 MiB)"})
+	raw, ok := readJSONBody(w, r)
+	if !ok {
 		return
 	}
 	var profile player.Profile
@@ -134,7 +131,6 @@ func (s *Server) putPlayerProfile(w http.ResponseWriter, r *http.Request) {
 }
 
 // getPlayerProfile validates records on read and upgrades supported v1 records.
-// The migrated record is persisted only after successful validation.
 func (s *Server) getPlayerProfile(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	raw, ok, err := s.profiles.Get("player:" + id)
@@ -157,8 +153,6 @@ func (s *Server) getPlayerProfile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if string(encoded) != string(raw) {
-		// Preserve the exact prior bytes before replacing a legacy record.
-		// A backup is written once and is never overwritten by later reads.
 		backupKey := "player-backup:" + id + ":schema-v1"
 		if _, exists, err := s.profiles.Get(backupKey); err != nil {
 			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "could not check migration backup"})
@@ -177,7 +171,6 @@ func (s *Server) getPlayerProfile(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, profile)
 }
 
-
 func (s *Server) listPlayerBackups(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	prefix := "player-backup:" + id + ":"
@@ -189,15 +182,13 @@ func (s *Server) listPlayerBackups(w http.ResponseWriter, r *http.Request) {
 	backups := make([]map[string]string, 0, len(keys))
 	for _, key := range keys {
 		backups = append(backups, map[string]string{
-			"key": key,
+			"key":    key,
 			"schema": strings.TrimPrefix(key, prefix),
 		})
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"id": id, "backups": backups})
 }
 
-// restorePlayerBackup restores the preserved v1 bytes. The next profile read
-// will run the normal validated migration path again, preserving the backup.
 func (s *Server) restorePlayerBackup(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	key := "player-backup:" + id + ":schema-v1"
@@ -220,6 +211,31 @@ func (s *Server) restorePlayerBackup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"id": id, "restored": true, "source": "schema-v1"})
+}
+
+func readJSONBody(w http.ResponseWriter, r *http.Request) ([]byte, bool) {
+	mediaType, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
+	if err != nil || mediaType != "application/json" {
+		writeJSON(w, http.StatusUnsupportedMediaType, map[string]string{"error": "Content-Type must be application/json"})
+		return nil, false
+	}
+	body := http.MaxBytesReader(w, r.Body, maxJSONBodyBytes)
+	defer body.Close()
+	raw, err := io.ReadAll(body)
+	if err != nil {
+		var maxErr *http.MaxBytesError
+		if errors.As(err, &maxErr) {
+			writeJSON(w, http.StatusRequestEntityTooLarge, map[string]string{"error": "request body exceeds 1 MiB"})
+			return nil, false
+		}
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "could not read request body"})
+		return nil, false
+	}
+	if !json.Valid(raw) {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "request body must contain exactly one valid JSON value"})
+		return nil, false
+	}
+	return raw, true
 }
 
 func writeJSON(w http.ResponseWriter, status int, value any) {
