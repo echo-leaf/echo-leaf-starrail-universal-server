@@ -13,7 +13,7 @@ SUS is an experimental Android hosting/control plane and compatibility evidence 
 - Pluggable adapter registry contract (no production adapter is included).
 - Example deterministic turn-based simulation package (not game logic).
 - Structured JSON logs, request IDs, panic recovery, bounded JSON input, and graceful shutdown.
-- Tested process-supervisor core for an explicitly configured external engine: start/stop, bounded log tail, PID, exit status, and stop timeout.
+- Process-supervisor core plus loopback-only engine management endpoints (status/start/stop/restart) protected by a bearer token of at least 32 characters; the operator supplies the external executable.
 - Loopback-only bind guard until authentication and TLS are implemented.
 - GitHub Actions checks for Go 1.26 and 1.27, formatting, vet, tests, and separate Android/Linux ARM64 cross-build artifacts.
 
@@ -40,6 +40,12 @@ Environment variables:
 - SUS_ADDR: listen address (default 127.0.0.1:8787; non-loopback addresses are rejected).
 - SUS_DATA_DIR: data directory (default data).
 - SUS_MANIFEST: version manifest path (default internal/versioning/manifest.json).
+- SUS_ENGINE_PATH: optional path to an external, independently licensed engine executable.
+- SUS_ENGINE_ARGS_JSON: optional JSON string array of executable arguments (never interpreted by a shell).
+- SUS_ENGINE_DIR: optional working directory for the external engine.
+- SUS_CONTROL_TOKEN: required when SUS_ENGINE_PATH is set; use a private random token of at least 32 characters. It is never returned by the API.
+
+See docs/ENGINE-CONTROL.md for authenticated local process-management endpoints and configuration.
 
 ## Android / Termux
 
