@@ -1,39 +1,46 @@
 # Roadmap
 
-## Foundation
-- [x] Go HTTP service scaffold.
-- [x] Health and version metadata endpoints.
-- [x] Generic JSON-backed profile storage.
-- [x] Android / Termux setup guide.
-- [x] Evidence-based compatibility status policy.
-- [x] Schema-versioned version manifest and validation.
-- [x] Version API reads from the manifest instead of hardcoded records.
-- [x] Initial unit and API test coverage.
-- [x] Pluggable adapter registry contract.
-- [x] Generic player profile model for characters, equipment, and inventory.
-- [x] Explicit player profile schema v1 to v2 migration and validation tests.
-- [x] Typed player profile HTTP endpoints.
-- [x] One-time pre-migration backup for legacy v1 player profiles.
-- [x] Backup listing and explicit restore endpoints.
-- [x] Generic deterministic turn-based simulation module with strike, guard, and heal actions.
-- [x] Structured JSON logging and graceful HTTP server shutdown.
-- [x] Refuse non-loopback binds until authentication and TLS are implemented.
-- [x] GitHub Actions workflow for Go formatting, vet, and tests.
-- [x] Per-request IDs returned in X-Request-ID.
-- [x] HTTP request logging with status, response size, and duration.
-- [x] Panic recovery with generic client error response.
-- [x] JSON write endpoints enforce application/json and a 1 MiB body limit.
-- [x] Oversized JSON requests return HTTP 413; malformed JSON returns HTTP 400.
+The roadmap is compatibility-first. Generic infrastructure is useful only when it enables a verifiable client/server combination.
 
-## Remaining implementation stages
-- [ ] Authentication and authorization for trusted remote access.
-- [ ] TLS configuration and rate limiting.
-- [ ] Stronger storage durability: fsync, versioned envelope, corruption recovery, and backup rotation.
-- [ ] Deterministic simulation extensions: effects, cooldowns, teams, battle state persistence, and replay fixtures.
-- [ ] Adapter lifecycle, capability negotiation, and compatibility test harness.
-- [ ] Integration fixtures for explicitly authorized test clients.
-- [ ] Document and test an end-to-end Android Termux build on ARM64.
-- [ ] Browser-based admin dashboard after API behavior is stable.
+## Stage 0 — Engineering baseline
+- [x] Go HTTP service scaffold and health/version endpoints.
+- [x] JSON-backed persistence and basic profile API.
+- [x] Schema-versioned generic player model and v1-to-v2 migration.
+- [x] Adapter registry contract.
+- [x] Request IDs, request logging, panic recovery, and bounded JSON input.
+- [x] Loopback-only bind guard.
+- [ ] Supported Go toolchain matrix and formatting enforcement.
+- [ ] Durable storage envelope, fsync, corruption handling, and backup rotation.
+- [ ] Avoid generic-profile/player-profile storage key collisions.
+- [ ] Strict schema decoding to prevent silent field loss.
 
-## Compatibility gate
-A version can only be marked `tested` after a named client build passes repeatable integration tests. Until then it must remain `unsupported` or `experimental`. The current code is a generic server framework scaffold, not a playable private server.
+## Stage 1 — Android runtime proof
+- [ ] Build and run natively inside Termux on ARM64 Android 14 without root.
+- [ ] Verify health API, profile persistence, restart recovery, and clean shutdown on-device.
+- [ ] Separately test Linux ARM64 inside an ARM64 PRoot distribution.
+- [ ] Document which binary belongs to which runtime; do not label Linux/glibc as native Android.
+
+## Stage 2 — Adapter and compatibility harness
+- [ ] Adapter lifecycle: initialization, validation, shutdown, and health reporting.
+- [ ] Capability negotiation and exact client-build matching.
+- [ ] Versioned fixture format and deterministic compatibility tests.
+- [ ] Record client platform/build, adapter revision, runtime target, data snapshot fingerprint, and test date.
+- [ ] Reject unknown client builds instead of guessing compatibility.
+
+## Stage 3 — Authorized version adapter
+- [ ] Select one target client build with public documentation or explicit authorization.
+- [ ] Implement only documented/authorized data and message contracts.
+- [ ] Add fixture-based regression tests before enabling the adapter.
+- [ ] Keep incompatible client builds isolated behind their own adapters.
+- [ ] Mark a version tested only after repeatable client integration succeeds.
+
+## Stage 4 — Product experience
+- [ ] Local Android status/diagnostic UI.
+- [ ] Export/import and backup management.
+- [ ] Optional remote hosting only after authentication, TLS, rate limiting, and access-control review.
+
+## Scope notes
+- The generic simulation module is an example fixture, not a compatibility milestone.
+- A server process running on Android does not prove Android game-client compatibility.
+- Version 5.0 remains unsupported; no current SUS adapter or client integration test proves otherwise.
+- See ARCHITECTURE.md and COMPATIBILITY.md.
