@@ -98,7 +98,37 @@ Example status check:
 
 Do not expose the management API to a LAN or public network. The current build intentionally rejects non-loopback bind addresses. The process manager does not install, patch, or make an engine compatible with a game client.
 
-## 10. What this test proves
+## 10. End-to-end generic demo engine test
+
+The repository includes a tiny, original HTTP demo process. It is not a game server; it is used to prove that SUS can launch, supervise, inspect, and stop a second process on the phone.
+
+Build both binaries natively inside Termux:
+
+    mkdir -p "$HOME/bin"
+    go build -trimpath -o "$HOME/bin/sus-demo-engine" ./cmd/demo-engine
+    go build -trimpath -o "$HOME/bin/sus" ./cmd/server
+
+Start SUS with the demo process configured:
+
+    export SUS_ENGINE_PATH="$HOME/bin/sus-demo-engine"
+    export SUS_ENGINE_DIR="$HOME"
+    export SUS_ENGINE_ARGS_JSON='[]'
+    export SUS_CONTROL_TOKEN="$(od -An -N32 -tx1 /dev/urandom | tr -d ' \n')"
+    "$HOME/bin/sus"
+
+In a second Termux session, start and inspect the demo engine:
+
+    curl -X POST -H "Authorization: Bearer $SUS_CONTROL_TOKEN" http://127.0.0.1:8787/api/engine/start
+    curl -H "Authorization: Bearer $SUS_CONTROL_TOKEN" http://127.0.0.1:8787/api/engine/status
+    curl http://127.0.0.1:8788/health
+
+Stop it:
+
+    curl -X POST -H "Authorization: Bearer $SUS_CONTROL_TOKEN" http://127.0.0.1:8787/api/engine/stop
+
+Keep the token in your local Termux environment; never paste it into a public issue, screenshot, or chat. The demo engine binds only to loopback.
+
+## 11. What this test proves
 
 Passing these steps proves only that the SUS development server runs on the tested Android runtime and that its local management API works. It does not prove:
 - an Android game client can connect;
@@ -109,6 +139,6 @@ Passing these steps proves only that the SUS development server runs on the test
 Version 5.0 remains unsupported until an exact client build passes repeatable integration tests. CI cross-builds do not establish Android device support or client compatibility.
 
 
-## 11. Why 'every Android phone' cannot be guaranteed
+## 12. Why 'every Android phone' cannot be guaranteed
 
 Android devices differ in CPU ABI, Android API level, memory, storage, vendor process-killing policy, filesystem behavior, and network restrictions. Android 12+ also restricts starting foreground services from the background. A terminal binary cannot guarantee persistent background execution on all vendors. SUS will publish an explicit tested-device matrix rather than claiming universal support.
