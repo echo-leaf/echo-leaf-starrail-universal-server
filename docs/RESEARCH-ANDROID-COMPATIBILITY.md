@@ -105,3 +105,23 @@ A CI cross-build proves only that a binary was produced. Device support addition
 - `supported`: all required suites pass for the exact client build, engine revision, runtime and resource snapshot.
 
 No level implies the next one.
+
+### Android-native hosting tutorial review: LunarCore-on-Android
+
+Repository: https://github.com/kostas214/LunarCore-on-Android
+
+The public guide specifically documents installing and running a LunarCore server from Termux on Android, including an offline mode. This is direct evidence that an Android phone can host at least one historical server implementation under Termux. It is stronger evidence than a tutorial that only shows an Android game client connecting to a remote PC.
+
+Important caveats:
+- The guide's installer installs OpenJDK 17 and downloads a nightly LunarCore artifact.
+- The current upstream LunarCore README specifies Java 21 as required and recommends Java 25.
+- The guide does not establish support for ppSR 5.0 or any current 5.0 client build.
+- Nightly artifacts and remote resource snapshots are mutable; pin exact revisions and fingerprints before a reproducible test.
+- Do not execute a remote install script blindly; audit each command, dependency, download source, and license first.
+
+Decision update:
+1. Prioritize native Termux ARM64 proof on Android 14 before PRoot. PRoot is a fallback only if a candidate engine requires a conventional Linux userspace.
+2. Treat LunarCore-on-Android as a research lead and test fixture, not a 5.0 engine or a dependency to vendor blindly.
+3. Validate current engine release, Java/runtime requirements, data/resource provenance, license, and exact client build before a trial.
+4. SUS's authenticated supervisor API can start, stop, restart, and inspect an operator-supplied executable. This proves process management only, not client compatibility.
+5. Keep ppSR 5.0 unsupported until a verifiable 5.0 server build and named client integration evidence are available.
