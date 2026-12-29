@@ -93,7 +93,11 @@ func main() {
 	case err := <-errCh:
 		if err != nil && !errors.Is(err, http.ErrServerClosed) {
 			logger.Error("HTTP server stopped unexpectedly", "error", err)
-			if engine != nil { if closeErr := engine.Close(); closeErr != nil { logger.Error("managed engine shutdown failed", "error", closeErr) } }
+			if engine != nil {
+				if closeErr := engine.Close(); closeErr != nil {
+					logger.Error("managed engine shutdown failed", "error", closeErr)
+				}
+			}
 			os.Exit(1)
 		}
 	case <-ctx.Done():
