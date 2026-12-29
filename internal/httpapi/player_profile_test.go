@@ -39,6 +39,16 @@ func TestPlayerProfileRoundTrip(t *testing.T) {
 	}
 }
 
+func TestPlayerProfileRejectsUnknownFields(t *testing.T) {
+	h := testHandler(t)
+	body := `{"schema_version":2,"id":"p-100","level":1,"characters":[],"equipment":[],"inventory":[],"future_field":"keep-me"}`
+	r := httptest.NewRecorder()
+	h.ServeHTTP(r, playerPutRequest("/api/player-profiles/p-100", body))
+	if r.Code != http.StatusBadRequest {
+		t.Fatalf("status=%d body=%s", r.Code, r.Body.String())
+	}
+}
+
 func TestPlayerProfileRejectsPathIDMismatch(t *testing.T) {
 	h := testHandler(t)
 	body := `{"schema_version":2,"id":"other","level":1,"characters":[],"equipment":[],"inventory":[]}`
