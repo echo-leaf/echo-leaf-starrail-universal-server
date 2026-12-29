@@ -127,13 +127,19 @@ func (m *Manager) Start() error {
 }
 
 func validEnvironmentKey(key string) bool {
-	if key == "" { return false }
+	if key == "" {
+		return false
+	}
 	for i, r := range key {
 		if i == 0 {
-			if !(r == '_' || r >= 'A' && r <= 'Z' || r >= 'a' && r <= 'z') { return false }
+			if !(r == '_' || r >= 'A' && r <= 'Z' || r >= 'a' && r <= 'z') {
+				return false
+			}
 			continue
 		}
-		if !(r == '_' || r >= 'A' && r <= 'Z' || r >= 'a' && r <= 'z' || r >= '0' && r <= '9') { return false }
+		if !(r == '_' || r >= 'A' && r <= 'Z' || r >= 'a' && r <= 'z' || r >= '0' && r <= '9') {
+			return false
+		}
 	}
 	return true
 }
@@ -142,17 +148,23 @@ func mergeEnvironment(base, overrides []string) []string {
 	values := make(map[string]string, len(base)+len(overrides))
 	for _, item := range base {
 		key, value, ok := strings.Cut(item, "=")
-		if ok { values[key] = value }
+		if ok {
+			values[key] = value
+		}
 	}
 	for _, item := range overrides {
 		key, value, ok := strings.Cut(item, "=")
 		if ok { values[key] = value }
 	}
 	keys := make([]string, 0, len(values))
-	for key := range values { keys = append(keys, key) }
+	for key := range values {
+		keys = append(keys, key)
+	}
 	sort.Strings(keys)
 	result := make([]string, 0, len(keys))
-	for _, key := range keys { result = append(result, key+"="+values[key]) }
+	for _, key := range keys {
+		result = append(result, key+"="+values[key])
+	}
 	return result
 }
 
