@@ -1,3 +1,3 @@
-module github.com/echo-leaf/echo-leaf-starrail-universal-server
+module github.com/echo-leaf/echo-leaf-universal-server
 
-go 1.22
+go 1.26
