@@ -10,6 +10,8 @@ import (
 	"strings"
 	"unicode"
 
+	"github.com/echo-leaf/echo-leaf-starrail-universal-server/internal/supervisor"
+
 	"github.com/echo-leaf/echo-leaf-starrail-universal-server/internal/player"
 	"github.com/echo-leaf/echo-leaf-starrail-universal-server/internal/runtimeinfo"
 	"github.com/echo-leaf/echo-leaf-starrail-universal-server/internal/store"
@@ -40,6 +42,10 @@ func NewWithControl(profiles store.Profiles, manifest versioning.Manifest, engin
 func (s *Server) routes() {
 	s.mux.HandleFunc("GET /health", s.health)
 	s.mux.HandleFunc("GET /api/runtime", s.runtime)
+	s.mux.HandleFunc("GET /api/engine/status", s.engineStatus)
+	s.mux.HandleFunc("POST /api/engine/start", s.engineStart)
+	s.mux.HandleFunc("POST /api/engine/stop", s.engineStop)
+	s.mux.HandleFunc("POST /api/engine/restart", s.engineRestart)
 	s.mux.HandleFunc("GET /api/versions", s.versions)
 	s.mux.HandleFunc("GET /api/versions/{version}", s.version)
 	s.mux.HandleFunc("GET /api/engine/status", requireControlToken(s.token, s.engineStatus))
