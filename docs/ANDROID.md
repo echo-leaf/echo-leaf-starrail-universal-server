@@ -68,7 +68,37 @@ PRoot is not a detached-service host. Keep the PRoot session open while the serv
 
 Native Termux is a separate target: it uses Android's userspace and app sandbox, not a standard glibc Linux distribution. See the [Termux execution environment notes](https://github.com/termux/termux-packages/wiki/Termux-execution-environment).
 
-## 9. What this test proves
+## 9. Optional managed-engine controls
+
+SUS can supervise an external executable; it does not bundle or validate a game server. Configure these variables before launching SUS:
+
+- `SUS_ENGINE_PATH`: path to the separately obtained executable.
+- `SUS_ENGINE_ARGS_JSON`: optional JSON array, for example `["--config","server.toml"]`.
+- `SUS_ENGINE_DIR`: optional working directory.
+- `SUS_CONTROL_TOKEN`: secret with at least 32 characters. Generate a random value locally and keep it private.
+
+Example in Termux (replace paths and token locally; do not paste your real token into chats):
+
+    export SUS_ENGINE_PATH="$HOME/bin/your-engine"
+    export SUS_ENGINE_DIR="$HOME/your-engine-data"
+    export SUS_ENGINE_ARGS_JSON='[]'
+    export SUS_CONTROL_TOKEN='replace-with-a-long-random-secret'
+    ./sus
+
+The control API is loopback-only and requires an HTTP bearer token:
+
+- `GET /api/engine/status`
+- `POST /api/engine/start`
+- `POST /api/engine/stop`
+- `POST /api/engine/restart`
+
+Example status check:
+
+    curl -H "Authorization: Bearer $SUS_CONTROL_TOKEN" http://127.0.0.1:8787/api/engine/status
+
+Do not expose the management API to a LAN or public network. The current build intentionally rejects non-loopback bind addresses. The process manager does not install, patch, or make an engine compatible with a game client.
+
+## 10. What this test proves
 
 Passing these steps proves only that the SUS development server runs on the tested Android runtime and that its local management API works. It does not prove:
 - an Android game client can connect;
@@ -79,6 +109,6 @@ Passing these steps proves only that the SUS development server runs on the test
 Version 5.0 remains unsupported until an exact client build passes repeatable integration tests. CI cross-builds do not establish Android device support or client compatibility.
 
 
-## 10. Why 'every Android phone' cannot be guaranteed
+## 11. Why 'every Android phone' cannot be guaranteed
 
 Android devices differ in CPU ABI, Android API level, memory, storage, vendor process-killing policy, filesystem behavior, and network restrictions. Android 12+ also restricts starting foreground services from the background. A terminal binary cannot guarantee persistent background execution on all vendors. SUS will publish an explicit tested-device matrix rather than claiming universal support.
