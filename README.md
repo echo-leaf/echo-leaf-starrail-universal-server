@@ -1,6 +1,6 @@
 # StarRail Universal Server (SUS)
 
-SUS is an experimental, version-adaptable server framework scaffold. The current repository is an early foundation: it provides a small HTTP management API and generic JSON-backed profile storage.
+SUS is an experimental, version-adaptable server framework scaffold. It currently provides a small HTTP management API, generic JSON-backed profile storage, version metadata, a pluggable adapter contract, and a versioned generic player-data model.
 
 > **Compatibility notice:** this repository is not a playable private server and does not currently implement any proprietary game protocol. Version 5.0 is explicitly marked `unsupported`. No client build has passed an integration test.
 
@@ -12,8 +12,11 @@ SUS is an experimental, version-adaptable server framework scaffold. The current
 - Generic profile endpoints: `POST /api/profiles` and `GET /api/profiles/{id}`.
 - JSON file persistence with atomic replacement.
 - Validated, schema-versioned version manifest; the API reads version status from this manifest.
-- Unit tests for manifest validation, storage persistence, and HTTP API basics.
-- Configurable bind address and data directory.
+- Adapter registry contract for isolated version-specific implementations.
+- Generic player profile structures for characters, equipment, and inventory.
+- Explicit player profile schema migration from v1 to v2.
+- Unit tests for manifest validation, storage persistence, player migration, and HTTP API basics.
+- GitHub Actions workflow for formatting, static analysis, and tests.
 
 ## Run
 
@@ -21,6 +24,7 @@ Requires Go 1.22 or newer:
 
 ```sh
 go test ./...
+go vet ./...
 go run ./cmd/server
 ```
 
@@ -47,7 +51,7 @@ curl http://127.0.0.1:8787/api/profiles/demo
 
 See [docs/ANDROID.md](docs/ANDROID.md). This project is designed to be buildable on ARM64 Android through Termux, without root, provided a compatible Go toolchain can be installed.
 
-## Roadmap
+## Development roadmap
 
 See [docs/ROADMAP.md](docs/ROADMAP.md) and [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md).
 
