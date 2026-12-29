@@ -113,11 +113,14 @@ Start SUS with the demo process configured:
     export SUS_ENGINE_PATH="$HOME/bin/sus-demo-engine"
     export SUS_ENGINE_DIR="$HOME"
     export SUS_ENGINE_ARGS_JSON='[]'
-    export SUS_CONTROL_TOKEN="$(od -An -N32 -tx1 /dev/urandom | tr -d ' \n')"
+    umask 077
+    head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n' > "$HOME/.sus-control-token"
+    export SUS_CONTROL_TOKEN="$(cat "$HOME/.sus-control-token")"
     "$HOME/bin/sus"
 
-In a second Termux session, start and inspect the demo engine:
+In a second Termux session, load the same private token file, then start and inspect the demo engine:
 
+    export SUS_CONTROL_TOKEN="$(cat "$HOME/.sus-control-token")"
     curl -X POST -H "Authorization: Bearer $SUS_CONTROL_TOKEN" http://127.0.0.1:8787/api/engine/start
     curl -H "Authorization: Bearer $SUS_CONTROL_TOKEN" http://127.0.0.1:8787/api/engine/status
     curl http://127.0.0.1:8788/health
