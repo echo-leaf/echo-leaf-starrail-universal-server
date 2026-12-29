@@ -32,8 +32,8 @@ The roadmap is mobile-host-first and evidence-based. SUS is a hosting/control pl
 - [ ] Test foreground/background behavior and recovery on named Android versions and vendors.
 
 ## Stage 2.5 — Declarative engine profiles (new priority)
-- [ ] Define a versioned engine-profile schema: runtime, dependencies, ABI, files, checksums, data paths, launch args, readiness probe, stop policy and license metadata.
-- [ ] Add profile validation and a dry-run preflight that never executes install scripts.
+- [x] Define a versioned engine-profile schema: runtime, dependencies, ABI, files, checksums, data paths, launch args, readiness probe, stop policy and license metadata (metadata model and validation only).
+- [x] Add profile validation; dry-run device preflight remains pending and never executes install scripts.
 - [ ] Support ordered dependency checks and multi-process dependency declarations without implicit shell execution.
 - [ ] Add safe staged updates: backup → stage → verify hashes → switch → readiness check → rollback on failure.
 - [ ] Record immutable artifact URL/revision/checksum and the exact resource snapshot fingerprint.
@@ -71,4 +71,5 @@ The roadmap is mobile-host-first and evidence-based. SUS is a hosting/control pl
 - No project is considered fully compatible without named-build integration tests and per-feature regression evidence.
 - See RESEARCH-ANDROID-COMPATIBILITY.md.
 - See RESEARCH-ANDROID-HOSTING.md for the tutorial audit and declarative engine-profile direction.
+- See examples/engine-profile.example.json for a non-runnable metadata template.
 - See ARCHITECTURE.md and COMPATIBILITY.md.
