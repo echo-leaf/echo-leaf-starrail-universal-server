@@ -1,7 +1,9 @@
 package player
 
 import (
+	"bytes"
 	"encoding/json"
+	"io"
 	"fmt"
 )
 
@@ -24,7 +26,7 @@ func Migrate(raw []byte) (Profile, error) {
 	switch header.SchemaVersion {
 	case 1:
 		var old legacyProfileV1
-		if err := json.Unmarshal(raw, &old); err != nil {
+		if err := decodeStrict(raw, &old); err != nil {
 			return Profile{}, fmt.Errorf("decode profile schema v1: %w", err)
 		}
 		p := Profile{
@@ -42,7 +44,7 @@ func Migrate(raw []byte) (Profile, error) {
 		return p, nil
 	case CurrentSchemaVersion:
 		var p Profile
-		if err := json.Unmarshal(raw, &p); err != nil {
+		if err := decodeStrict(raw, &p); err != nil {
 			return Profile{}, err
 		}
 		if err := p.Validate(); err != nil {
@@ -52,4 +54,19 @@ func Migrate(raw []byte) (Profile, error) {
 	default:
 		return Profile{}, fmt.Errorf("no migration path from schema version %d", header.SchemaVersion)
 	}
+}
+
+func decodeStrict(raw []byte, destination any) error {
+	decoder := json.NewDecoder(bytes.NewReader(raw))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(destination); err != nil {
+		return err
+	}
+	if err := decoder.Decode(new(any)); err != io.EOF {
+		if err == nil {
+			return fmt.Errorf("multiple JSON values")
+		}
+		return err
+	}
+	return nil
 }
