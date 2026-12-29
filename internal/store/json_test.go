@@ -9,19 +9,35 @@ import (
 func TestJSONPutGetAndReload(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "profiles.json")
 	s, err := NewJSON(path)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	want := json.RawMessage(`{"id":"p1","level":7}`)
-	if err := s.Put("p1", want); err != nil { t.Fatal(err) }
+	if err := s.Put("p1", want); err != nil {
+		t.Fatal(err)
+	}
 	got, ok, err := s.Get("p1")
-	if err != nil || !ok { t.Fatalf("Get: ok=%v err=%v", ok, err) }
-	if string(got) != string(want) { t.Fatalf("got %s, want %s", got, want) }
+	if err != nil || !ok {
+		t.Fatalf("Get: ok=%v err=%v", ok, err)
+	}
+	if string(got) != string(want) {
+		t.Fatalf("got %s, want %s", got, want)
+	}
 	reloaded, err := NewJSON(path)
-	if err != nil { t.Fatal(err) }
-	if _, ok, err := reloaded.Get("p1"); err != nil || !ok { t.Fatalf("reload: ok=%v err=%v", ok, err) }
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok, err := reloaded.Get("p1"); err != nil || !ok {
+		t.Fatalf("reload: ok=%v err=%v", ok, err)
+	}
 }
 
 func TestJSONRejectsInvalidJSON(t *testing.T) {
 	s, err := NewJSON(filepath.Join(t.TempDir(), "profiles.json"))
-	if err != nil { t.Fatal(err) }
-	if err := s.Put("bad", json.RawMessage(`{invalid`)); err == nil { t.Fatal("expected invalid JSON error") }
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Put("bad", json.RawMessage(`{invalid`)); err == nil {
+		t.Fatal("expected invalid JSON error")
+	}
 }
