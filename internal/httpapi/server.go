@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/echo-leaf/echo-leaf-starrail-universal-server/internal/player"
 	"github.com/echo-leaf/echo-leaf-starrail-universal-server/internal/store"
 	"github.com/echo-leaf/echo-leaf-starrail-universal-server/internal/versioning"
 )
@@ -28,6 +29,8 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("GET /api/versions/{version}", s.version)
 	s.mux.HandleFunc("POST /api/profiles", s.createProfile)
 	s.mux.HandleFunc("GET /api/profiles/{id}", s.getProfile)
+	s.mux.HandleFunc("PUT /api/player-profiles/{id}", s.putPlayerProfile)
+	s.mux.HandleFunc("GET /api/player-profiles/{id}", s.getPlayerProfile)
 }
 
 func (s *Server) health(w http.ResponseWriter, _ *http.Request) {
@@ -86,6 +89,78 @@ func (s *Server) getProfile(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(http.StatusOK)
 	_, _ = w.Write(value)
+}
+
+// putPlayerProfile validates and stores a typed generic player profile.
+// A separate key namespace keeps these records isolated from legacy generic profiles.
+func (s *Server) putPlayerProfile(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	if strings.TrimSpace(id) == "" {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "profile id is required"})
+		return
+	}
+	body := http.MaxBytesReader(w, r.Body, 1<<20)
+	defer body.Close()
+	raw, err := io.ReadAll(body)
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "body too large or unreadable (max 1 MiB)"})
+		return
+	}
+	var profile player.Profile
+	if err := json.Unmarshal(raw, &profile); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "body must be a valid player profile JSON"})
+		return
+	}
+	if profile.ID != id {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "path id must match profile id"})
+		return
+	}
+	if err := profile.Validate(); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+		return
+	}
+	encoded, err := json.Marshal(profile)
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "could not encode profile"})
+		return
+	}
+	if err := s.profiles.Put("player:"+id, encoded); err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "could not save player profile"})
+		return
+	}
+	writeJSON(w, http.StatusOK, profile)
+}
+
+// getPlayerProfile validates records on read and upgrades supported v1 records.
+// The migrated record is persisted only after successful validation.
+func (s *Server) getPlayerProfile(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	raw, ok, err := s.profiles.Get("player:" + id)
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "could not read player profile"})
+		return
+	}
+	if !ok {
+		writeJSON(w, http.StatusNotFound, map[string]string{"error": "player profile not found"})
+		return
+	}
+	profile, err := player.Migrate(raw)
+	if err != nil {
+		writeJSON(w, http.StatusConflict, map[string]string{"error": "profile cannot be safely migrated: " + err.Error()})
+		return
+	}
+	encoded, err := json.Marshal(profile)
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "could not encode migrated profile"})
+		return
+	}
+	if string(encoded) != string(raw) {
+		if err := s.profiles.Put("player:"+id, encoded); err != nil {
+			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "profile migrated in memory but could not be persisted"})
+			return
+		}
+	}
+	writeJSON(w, http.StatusOK, profile)
 }
 
 func writeJSON(w http.ResponseWriter, status int, value any) {
