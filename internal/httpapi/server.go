@@ -1,12 +1,14 @@
 package httpapi
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"io"
 	"mime"
 	"net/http"
 	"strings"
+	"unicode"
 
 	"github.com/echo-leaf/echo-leaf-starrail-universal-server/internal/player"
 	"github.com/echo-leaf/echo-leaf-starrail-universal-server/internal/store"
@@ -24,7 +26,7 @@ type Server struct {
 func New(profiles store.Profiles, manifest versioning.Manifest) http.Handler {
 	s := &Server{profiles: profiles, manifest: manifest, mux: http.NewServeMux()}
 	s.routes()
-	return withPanicRecovery(withRequestLogging(withRequestID(s.mux)))
+	return withRequestLogging(withPanicRecovery(withRequestID(s.mux)))
 }
 
 func (s *Server) routes() {
@@ -67,11 +69,11 @@ func (s *Server) createProfile(w http.ResponseWriter, r *http.Request) {
 	var profile struct {
 		ID string `json:"id"`
 	}
-	if err := json.Unmarshal(raw, &profile); err != nil || strings.TrimSpace(profile.ID) == "" {
+	if err := json.Unmarshal(raw, &profile); err != nil || !validRecordID(profile.ID) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "profile id is required and body must be valid JSON"})
 		return
 	}
-	if err := s.profiles.Put(profile.ID, raw); err != nil {
+	if err := s.profiles.Put(genericProfileKey(profile.ID), raw); err != nil {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "could not save profile"})
 		return
 	}
@@ -80,10 +82,17 @@ func (s *Server) createProfile(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) getProfile(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
-	value, ok, err := s.profiles.Get(id)
+	value, ok, err := s.profiles.Get(genericProfileKey(id))
 	if err != nil {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "could not read profile"})
 		return
+	}
+	if !ok {
+		value, ok, err = s.profiles.Get(id)
+		if err != nil {
+			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "could not read legacy profile"})
+			return
+		}
 	}
 	if !ok {
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": "profile not found"})
@@ -97,7 +106,7 @@ func (s *Server) getProfile(w http.ResponseWriter, r *http.Request) {
 // putPlayerProfile validates and stores a typed generic player profile.
 func (s *Server) putPlayerProfile(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
-	if strings.TrimSpace(id) == "" {
+	if !validRecordID(id) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "profile id is required"})
 		return
 	}
@@ -106,7 +115,7 @@ func (s *Server) putPlayerProfile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var profile player.Profile
-	if err := json.Unmarshal(raw, &profile); err != nil {
+	if err := decodeStrictJSON(raw, &profile); err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "body must be a valid player profile JSON"})
 		return
 	}
@@ -242,4 +251,33 @@ func writeJSON(w http.ResponseWriter, status int, value any) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(value)
+}
+
+func genericProfileKey(id string) string { return "profile:" + id }
+
+func validRecordID(id string) bool {
+	if id == "" || len(id) > 128 || strings.TrimSpace(id) != id {
+		return false
+	}
+	for _, r := range id {
+		if unicode.IsControl(r) {
+			return false
+		}
+	}
+	return true
+}
+
+func decodeStrictJSON(raw []byte, destination any) error {
+	decoder := json.NewDecoder(bytes.NewReader(raw))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(destination); err != nil {
+		return err
+	}
+	if err := decoder.Decode(new(any)); !errors.Is(err, io.EOF) {
+		if err == nil {
+			return errors.New("multiple JSON values")
+		}
+		return err
+	}
+	return nil
 }
