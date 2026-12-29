@@ -64,7 +64,12 @@ func New(config Config) (*Manager, error) {
 	if !info.Mode().IsRegular() {
 		return nil, errors.New("engine executable must be a regular file")
 	}
+	if info.Mode().Perm()&0o111 == 0 {
+		return nil, errors.New("engine executable has no execute permission")
+	}
 	config.Executable = executable
+	config.Args = append([]string(nil), config.Args...)
+	config.Env = append([]string(nil), config.Env...)
 	if config.Dir != "" {
 		dir, err := filepath.Abs(config.Dir)
 		if err != nil {
@@ -81,7 +86,7 @@ func New(config Config) (*Manager, error) {
 	}
 	for _, item := range config.Env {
 		key, _, ok := strings.Cut(item, "=")
-		if !ok || key == "" || strings.ContainsAny(key, " \t\r\n") {
+		if !ok || !validEnvironmentKey(key) || strings.ContainsRune(item, 0) {
 			return nil, fmt.Errorf("invalid engine environment entry %q", item)
 		}
 	}
@@ -119,6 +124,18 @@ func (m *Manager) Start() error {
 	m.lastError = ""
 	go m.wait(cmd, done)
 	return nil
+}
+
+func validEnvironmentKey(key string) bool {
+	if key == "" { return false }
+	for i, r := range key {
+		if i == 0 {
+			if !(r == '_' || r >= 'A' && r <= 'Z' || r >= 'a' && r <= 'z') { return false }
+			continue
+		}
+		if !(r == '_' || r >= 'A' && r <= 'Z' || r >= 'a' && r <= 'z' || r >= '0' && r <= '9') { return false }
+	}
+	return true
 }
 
 func mergeEnvironment(base, overrides []string) []string {
