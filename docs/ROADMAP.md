@@ -1,6 +1,6 @@
 # Roadmap
 
-The roadmap is compatibility-first. Generic infrastructure is useful only when it enables a verifiable client/server combination.
+The roadmap is mobile-host-first and evidence-based. SUS is a hosting/control plane; a separate, license-reviewed engine is responsible for game protocol behavior. Generic infrastructure is useful only when it enables a verifiable runtime or client/server combination.
 
 ## Stage 0 — Engineering baseline
 - [x] Go HTTP service scaffold and health/version endpoints.
@@ -16,6 +16,7 @@ The roadmap is compatibility-first. Generic infrastructure is useful only when i
 - [x] Strict schema decoding to prevent silent field loss.
 
 ## Stage 1 — Android runtime proof
+- [x] Add CI cross-builds for Android ARM64, ARMv7, x86_64 and x86 (buildability only).
 - [ ] Build and run natively inside Termux on ARM64 Android 14 without root.
 - [ ] Verify `/api/runtime` reports the expected Android/ARM64 target on the user's device.
 - [ ] Verify health API, profile persistence, restart recovery, and clean shutdown on-device.
@@ -23,21 +24,31 @@ The roadmap is compatibility-first. Generic infrastructure is useful only when i
 - [ ] Confirm the service stays attached to the active PRoot session and shuts down cleanly.
 - [ ] Document which binary belongs to which runtime; do not label Linux/glibc as native Android.
 
-## Stage 2 — Adapter and compatibility harness
+## Stage 2 — Mobile process hosting
+- [ ] Implement child-process supervisor with start/stop/restart, bounded logs, exit status, and graceful shutdown.
+- [ ] Add storage preflight, free-space checks, ABI detection, and actionable runtime diagnostics.
+- [ ] Test foreground/background behavior and recovery on named Android versions and vendors.
+
+## Stage 3 — Adapter and compatibility harness
 - [ ] Adapter lifecycle: initialization, validation, shutdown, and health reporting.
 - [ ] Capability negotiation and exact client-build matching.
 - [ ] Versioned fixture format and deterministic compatibility tests.
 - [ ] Record client platform/build, adapter revision, runtime target, data snapshot fingerprint, and test date.
 - [ ] Reject unknown client builds instead of guessing compatibility.
 
-## Stage 3 — Authorized version adapter
+## Stage 4 — Engine integration
+- [ ] Review a candidate engine's license, runtime dependencies, exact client build, and resource requirements.
+- [ ] Run the candidate in ARM64 PRoot as a separate proof of concept; do not merge its code or assets without a license review.
+- [ ] Verify Android-client connectivity separately from Android server hosting.
+
+## Stage 5 — Authorized version adapter
 - [ ] Select one target client build with public documentation or explicit authorization.
 - [ ] Implement only documented/authorized data and message contracts.
 - [ ] Add fixture-based regression tests before enabling the adapter.
 - [ ] Keep incompatible client builds isolated behind their own adapters.
 - [ ] Mark a version tested only after repeatable client integration succeeds.
 
-## Stage 4 — Product experience
+## Stage 6 — Product experience
 - [ ] Local Android status/diagnostic UI.
 - [ ] Export/import and backup management.
 - [ ] Optional remote hosting only after authentication, TLS, rate limiting, and access-control review.
@@ -45,5 +56,8 @@ The roadmap is compatibility-first. Generic infrastructure is useful only when i
 ## Scope notes
 - The generic simulation module is an example fixture, not a compatibility milestone.
 - A server process running on Android does not prove Android game-client compatibility.
-- Version 5.0 remains unsupported; no current SUS adapter or client integration test proves otherwise.
+- Version 5.0 remains unsupported by SUS; no current SUS adapter or client integration test proves otherwise.
+- Android ABI cross-builds are not device support guarantees.
+- No project is considered fully compatible without named-build integration tests and per-feature regression evidence.
+- See RESEARCH-ANDROID-COMPATIBILITY.md.
 - See ARCHITECTURE.md and COMPATIBILITY.md.
