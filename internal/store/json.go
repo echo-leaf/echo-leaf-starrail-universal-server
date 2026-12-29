@@ -5,12 +5,15 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"sort"
+	"strings"
 	"sync"
 )
 
 type Profiles interface {
 	Get(id string) (json.RawMessage, bool, error)
 	Put(id string, value json.RawMessage) error
+	List(prefix string) ([]string, error)
 }
 
 type JSON struct {
@@ -38,6 +41,19 @@ func (s *JSON) Get(id string) (json.RawMessage, bool, error) {
 	defer s.mu.RUnlock()
 	value, ok := s.data[id]
 	return append(json.RawMessage(nil), value...), ok, nil
+}
+
+func (s *JSON) List(prefix string) ([]string, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	ids := make([]string, 0)
+	for id := range s.data {
+		if strings.HasPrefix(id, prefix) {
+			ids = append(ids, id)
+		}
+	}
+	sort.Strings(ids)
+	return ids, nil
 }
 
 func (s *JSON) Put(id string, value json.RawMessage) error {
