@@ -11,6 +11,7 @@ SUS is an experimental Android hosting/control plane and compatibility evidence 
 - JSON-backed profile storage and typed generic player profile schema.
 - Explicit v1-to-v2 migration with backup listing and restore.
 - Pluggable adapter registry contract (no production adapter is included).
+- Declarative engine-profile metadata validation (runtime targets, dependencies, immutable artifact metadata, paths, readiness and stop policy); no downloaded scripts are executed.
 - Example deterministic turn-based simulation package (not game logic).
 - Structured JSON logs, request IDs, panic recovery, bounded JSON input, and graceful shutdown.
 - Process-supervisor core plus loopback-only engine management endpoints (status/start/stop/restart) protected by a bearer token of at least 32 characters; the operator supplies the external executable.
