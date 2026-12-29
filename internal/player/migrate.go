@@ -3,8 +3,8 @@ package player
 import (
 	"bytes"
 	"encoding/json"
-	"io"
 	"fmt"
+	"io"
 )
 
 type legacyProfileV1 struct {
