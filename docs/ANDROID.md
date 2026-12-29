@@ -1,6 +1,6 @@
 # Android / Termux setup
 
-This guide targets native Termux on Android ARM64 without root. It is a runtime smoke-test guide, not proof that any Android game client is compatible.
+This guide targets native Termux on Android without root. CI publishes separate Android ABI builds; this broadens build coverage but does not guarantee execution on every Android device or compatibility with any game client.
 
 ## 1. Install the toolchain
 
@@ -38,11 +38,17 @@ The runtime endpoint reports the Go target and conservative Termux/PRoot hints. 
 
 The default data directory is data. Set SUS_DATA_DIR to choose another directory. The default bind address is loopback only (127.0.0.1:8787).
 
-## 5. Linux ARM64 under PRoot is a different target
+## 5. CI Android ABI artifacts
+
+The Actions workflow produces separate artifacts named `sus-android-arm64`, `sus-android-armv7`, `sus-android-x86_64`, and `sus-android-x86`. Choose the artifact matching the device/Termux ABI; do not install an x86 build on an ARM phone. These are Android-target binaries, not APKs. They do not include an Android foreground-service wrapper.
+
+Go supports these Android GOOS/GOARCH combinations, and Termux publishes bootstrap architectures including aarch64, arm, i686, and x86_64. Actual execution still requires a matching device ABI and on-device testing.
+
+## 6. Linux ARM64 under PRoot is a different target
 
 A Linux/glibc ARM64 executable built for Debian or Ubuntu inside PRoot is not automatically interchangeable with a native Termux executable. Build and test it inside that Linux userspace, and keep its files separate from the native Termux build.
 
-## 6. Optional Linux ARM64 binary for PRoot
+## 7. Optional Linux ARM64 binary for PRoot
 
 The Go CI workflow builds a separate `sus-linux-arm64` artifact for Linux ARM64 userspaces. To obtain it on a phone:
 
@@ -56,13 +62,13 @@ The Go CI workflow builds a separate `sus-linux-arm64` artifact for Linux ARM64 
 
 This binary is for Linux ARM64 userspaces such as Debian/Ubuntu under PRoot. It is not the native Termux/Android executable. For native Termux, build locally using the steps above.
 
-## 7. PRoot process-lifetime warning
+## 8. PRoot process-lifetime warning
 
 PRoot is not a detached-service host. Keep the PRoot session open while the server process is needed, and stop it with its normal interrupt signal before leaving. Do not build a design that assumes a child process can detach and survive after the PRoot session closes. See the [official proot-distro limitations](https://github.com/termux/proot-distro#limitations).
 
 Native Termux is a separate target: it uses Android's userspace and app sandbox, not a standard glibc Linux distribution. See the [Termux execution environment notes](https://github.com/termux/termux-packages/wiki/Termux-execution-environment).
 
-## 8. What this test proves
+## 9. What this test proves
 
 Passing these steps proves only that the SUS development server runs on the tested Android runtime and that its local management API works. It does not prove:
 - an Android game client can connect;
@@ -70,4 +76,9 @@ Passing these steps proves only that the SUS development server runs on the test
 - a version-specific adapter exists;
 - game resources or protocol behavior are implemented.
 
-Version 5.0 remains unsupported until an exact client build passes repeatable integration tests.
+Version 5.0 remains unsupported until an exact client build passes repeatable integration tests. CI cross-builds do not establish Android device support or client compatibility.
+
+
+## 10. Why 'every Android phone' cannot be guaranteed
+
+Android devices differ in CPU ABI, Android API level, memory, storage, vendor process-killing policy, filesystem behavior, and network restrictions. Android 12+ also restricts starting foreground services from the background. A terminal binary cannot guarantee persistent background execution on all vendors. SUS will publish an explicit tested-device matrix rather than claiming universal support.
