@@ -25,7 +25,8 @@ The roadmap is mobile-host-first and evidence-based. SUS is a hosting/control pl
 - [ ] Document which binary belongs to which runtime; do not label Linux/glibc as native Android.
 
 ## Stage 2 — Mobile process hosting
-- [ ] Implement child-process supervisor with start/stop/restart, bounded logs, exit status, and graceful shutdown.
+- [x] Implement supervisor core with start/stop, bounded logs, exit status, and interrupt-then-kill timeout.
+- [ ] Wire supervisor to a token-protected local management API and expose restart/status controls.
 - [ ] Add storage preflight, free-space checks, ABI detection, and actionable runtime diagnostics.
 - [ ] Test foreground/background behavior and recovery on named Android versions and vendors.
 
