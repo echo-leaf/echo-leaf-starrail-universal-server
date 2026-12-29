@@ -69,6 +69,29 @@ func TestStartStatusLogsAndStop(t *testing.T) {
 	}
 }
 
+
+func TestConfiguredEnvironmentOverridesParent(t *testing.T) {
+	path, err := os.Executable()
+	if err != nil { t.Fatal(err) }
+	t.Setenv("SUS_SUPERVISOR_OVERRIDE", "parent")
+	manager, err := New(Config{
+		Executable: path,
+		Args: []string{"-test.run=TestSupervisorHelperProcess"},
+		Env: []string{"SUS_SUPERVISOR_HELPER=1", "SUS_SUPERVISOR_OVERRIDE=child"},
+	})
+	if err != nil { t.Fatal(err) }
+	if err := manager.Start(); err != nil { t.Fatal(err) }
+	deadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) {
+		if strings.Contains(manager.Snapshot().LogTail, "override=child") { break }
+		time.Sleep(10 * time.Millisecond)
+	}
+	if !strings.Contains(manager.Snapshot().LogTail, "override=child") {
+		t.Fatalf("child did not receive configured override: %q", manager.Snapshot().LogTail)
+	}
+	if err := manager.Stop(2 * time.Second); err != nil { t.Fatal(err) }
+}
+
 func TestSupervisorHelperProcess(t *testing.T) {
 	if os.Getenv("SUS_SUPERVISOR_HELPER") != "1" {
 		return
