@@ -9,6 +9,7 @@ The roadmap is compatibility-first. Generic infrastructure is useful only when i
 - [x] Adapter registry contract.
 - [x] Request IDs, request logging, panic recovery, and bounded JSON input.
 - [x] Loopback-only bind guard.
+- [x] Conservative runtime diagnostics endpoint for Android/Linux/PRoot hints.
 - [x] Supported Go toolchain matrix (Go 1.26 and 1.27) and formatting enforcement.
 - [ ] Durable storage envelope, fsync, corruption handling, and backup rotation.
 - [x] Avoid generic-profile/player-profile storage key collisions with separate key namespaces and legacy reads.
@@ -16,8 +17,10 @@ The roadmap is compatibility-first. Generic infrastructure is useful only when i
 
 ## Stage 1 — Android runtime proof
 - [ ] Build and run natively inside Termux on ARM64 Android 14 without root.
+- [ ] Verify `/api/runtime` reports the expected Android/ARM64 target on the user's device.
 - [ ] Verify health API, profile persistence, restart recovery, and clean shutdown on-device.
 - [ ] Separately test Linux ARM64 inside an ARM64 PRoot distribution.
+- [ ] Confirm the service stays attached to the active PRoot session and shuts down cleanly.
 - [ ] Document which binary belongs to which runtime; do not label Linux/glibc as native Android.
 
 ## Stage 2 — Adapter and compatibility harness
