@@ -41,3 +41,22 @@ func TestJSONRejectsInvalidJSON(t *testing.T) {
 		t.Fatal("expected invalid JSON error")
 	}
 }
+
+func TestJSONListByPrefix(t *testing.T) {
+	s, err := NewJSON(filepath.Join(t.TempDir(), "profiles.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []string{"player:a", "player-backup:a:v1", "player-backup:b:v1"} {
+		if err := s.Put(id, json.RawMessage(`{"ok":true}`)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, err := s.List("player-backup:a:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 || got[0] != "player-backup:a:v1" {
+		t.Fatalf("unexpected keys: %#v", got)
+	}
+}
