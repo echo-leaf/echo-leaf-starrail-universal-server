@@ -87,7 +87,7 @@ func (s *Server) getProfile(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "could not read profile"})
 		return
 	}
-	if !ok {
+	if !ok && !strings.HasPrefix(id, "player:") && !strings.HasPrefix(id, "player-backup:") {
 		value, ok, err = s.profiles.Get(id)
 		if err != nil {
 			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "could not read legacy profile"})
