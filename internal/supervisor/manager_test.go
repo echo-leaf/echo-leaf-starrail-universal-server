@@ -126,6 +126,7 @@ func TestSupervisorHelperProcess(t *testing.T) {
 		return
 	}
 	_, _ = os.Stdout.WriteString("supervisor-helper-ready\n")
+	_, _ = os.Stdout.WriteString("override=" + os.Getenv("SUS_SUPERVISOR_OVERRIDE") + "\n")
 	if os.Getenv("SUS_SUPERVISOR_SLEEP") == "1" {
 		for {
 			time.Sleep(time.Second)
