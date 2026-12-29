@@ -29,19 +29,25 @@ func Migrate(raw []byte) (Profile, error) {
 		}
 		p := Profile{
 			SchemaVersion: CurrentSchemaVersion,
-			ID: old.ID,
-			DisplayName: old.DisplayName,
-			Level: old.Level,
-			Characters: old.Characters,
-			Equipment: []Equipment{},
-			Inventory: []InventoryItem{},
+			ID:            old.ID,
+			DisplayName:   old.DisplayName,
+			Level:         old.Level,
+			Characters:    old.Characters,
+			Equipment:     []Equipment{},
+			Inventory:     []InventoryItem{},
 		}
-		if err := p.Validate(); err != nil { return Profile{}, fmt.Errorf("migrated profile invalid: %w", err) }
+		if err := p.Validate(); err != nil {
+			return Profile{}, fmt.Errorf("migrated profile invalid: %w", err)
+		}
 		return p, nil
 	case CurrentSchemaVersion:
 		var p Profile
-		if err := json.Unmarshal(raw, &p); err != nil { return Profile{}, err }
-		if err := p.Validate(); err != nil { return Profile{}, err }
+		if err := json.Unmarshal(raw, &p); err != nil {
+			return Profile{}, err
+		}
+		if err := p.Validate(); err != nil {
+			return Profile{}, err
+		}
 		return p, nil
 	default:
 		return Profile{}, fmt.Errorf("no migration path from schema version %d", header.SchemaVersion)
