@@ -15,6 +15,7 @@ SUS is an experimental Android hosting/control plane and compatibility evidence 
 - Example deterministic turn-based simulation package (not game logic).
 - Structured JSON logs, request IDs, panic recovery, bounded JSON input, and graceful shutdown.
 - Process-supervisor core plus loopback-only engine management endpoints (status/start/stop/restart) protected by a bearer token of at least 32 characters; the operator supplies the external executable.
+- Independent loopback demo engine with a health endpoint for end-to-end Termux process-hosting tests.
 - Loopback-only bind guard; engine-control routes require a 32+ character bearer token.
 - GitHub Actions checks for Go 1.26 and 1.27, formatting, vet, tests, and separate Android/Linux ARM64 cross-build artifacts.
 
@@ -41,16 +42,12 @@ Environment variables:
 - SUS_ADDR: listen address (default 127.0.0.1:8787; non-loopback addresses are rejected).
 - SUS_DATA_DIR: data directory (default data).
 - SUS_MANIFEST: version manifest path (default internal/versioning/manifest.json).
-- SUS_ENGINE_PATH: optional absolute/relative path to an external executable; if set, `SUS_CONTROL_TOKEN` is required.
+- SUS_ENGINE_PATH: optional path to an external executable; if set, `SUS_CONTROL_TOKEN` is required.
 - SUS_ENGINE_ARGS_JSON: optional JSON string array of arguments (never passed through a shell).
-- SUS_ENGINE_DIR: optional engine working directory.
-- SUS_CONTROL_TOKEN: secret of at least 32 characters, sent as `Authorization: Bearer ...` to `/api/engine/*` routes.
-- SUS_ENGINE_PATH: optional path to an external, independently licensed engine executable.
-- SUS_ENGINE_ARGS_JSON: optional JSON string array of executable arguments (never interpreted by a shell).
-- SUS_ENGINE_DIR: optional working directory for the external engine.
-- SUS_CONTROL_TOKEN: required when SUS_ENGINE_PATH is set; use a private random token of at least 32 characters. It is never returned by the API.
+- SUS_ENGINE_DIR: optional working directory for the external process.
+- SUS_CONTROL_TOKEN: private random secret of at least 32 characters, sent as `Authorization: Bearer ...`; it is never returned by the API.
 
-See docs/ENGINE-CONTROL.md for authenticated local process-management endpoints and configuration.
+See docs/ENGINE-CONTROL.md for authenticated local process-management endpoints and configuration, and docs/ANDROID.md for the demo-engine phone test.
 
 Engine management routes (when an engine is configured): `GET /api/engine/status`, `POST /api/engine/start`, `POST /api/engine/stop`, and `POST /api/engine/restart`. They are bearer-token protected. The engine executable is not included; verify its license and client compatibility separately.
 
