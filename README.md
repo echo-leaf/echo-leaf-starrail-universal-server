@@ -1,0 +1,53 @@
+# StarRail Universal Server (SUS)
+
+SUS is an experimental, version-adaptable server framework scaffold. The current repository is an early foundation: it provides a small HTTP management API and generic JSON-backed profile storage.
+
+> **Compatibility notice:** this repository is not a playable private server and does not currently implement any proprietary game protocol. Version 5.0 is explicitly marked `unsupported`. No client build has passed an integration test.
+
+## Current features
+
+- Go HTTP service using only the standard library.
+- Health endpoint: `GET /health`.
+- Version status endpoints: `GET /api/versions` and `GET /api/versions/{version}`.
+- Generic profile endpoints: `POST /api/profiles` and `GET /api/profiles/{id}`.
+- JSON file persistence with atomic replacement.
+- Configurable bind address and data directory.
+
+## Run
+
+Requires Go 1.22 or newer:
+
+```sh
+go test ./...
+go run ./cmd/server
+```
+
+The service listens on `127.0.0.1:8787` by default.
+
+Environment variables:
+
+- `SUS_ADDR`: listen address (default `127.0.0.1:8787`).
+- `SUS_DATA_DIR`: data directory (default `data`).
+
+## API examples
+
+```sh
+curl http://127.0.0.1:8787/health
+curl http://127.0.0.1:8787/api/versions
+curl -X POST http://127.0.0.1:8787/api/profiles \
+  -H 'Content-Type: application/json' \
+  -d '{"id":"demo","display_name":"Demo Player"}'
+curl http://127.0.0.1:8787/api/profiles/demo
+```
+
+## Android / Termux
+
+See [docs/ANDROID.md](docs/ANDROID.md). This project is designed to be buildable on ARM64 Android through Termux, without root, provided a compatible Go toolchain can be installed.
+
+## Roadmap
+
+See [docs/ROADMAP.md](docs/ROADMAP.md) and [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md).
+
+## Safety and scope
+
+SUS focuses on a generic, independently implemented framework, test fixtures, and documented compatibility metadata. It does not include copyrighted game assets, account credential collection, anti-cheat bypasses, DRM circumvention, or unauthorized access mechanisms. Any future protocol work must stay within lawful authorization and public documentation or a user-owned test environment.
