@@ -2,12 +2,20 @@ package httpapi
 
 import (
 	"crypto/subtle"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/echo-leaf/echo-leaf-starrail-universal-server/internal/supervisor"
 )
+
+type processManager interface {
+	Start() error
+	Stop(time.Duration) error
+	Snapshot() supervisor.Snapshot
+}
 
 func (s *Server) authorizeEngine(w http.ResponseWriter, r *http.Request) bool {
 	if s.controlToken == "" {
@@ -25,9 +33,7 @@ func (s *Server) authorizeEngine(w http.ResponseWriter, r *http.Request) bool {
 }
 
 func (s *Server) engineStatus(w http.ResponseWriter, r *http.Request) {
-	if !s.authorizeEngine(w, r) {
-		return
-	}
+	if !s.authorizeEngine(w, r) { return }
 	if s.engine == nil {
 		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "no engine executable is configured"})
 		return
@@ -36,18 +42,14 @@ func (s *Server) engineStatus(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) engineStart(w http.ResponseWriter, r *http.Request) {
-	if !s.authorizeEngine(w, r) {
-		return
-	}
+	if !s.authorizeEngine(w, r) { return }
 	if s.engine == nil {
 		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "no engine executable is configured"})
 		return
 	}
 	if err := s.engine.Start(); err != nil {
 		status := http.StatusInternalServerError
-		if errors.Is(err, supervisor.ErrAlreadyRunning) {
-			status = http.StatusConflict
-		}
+		if errors.Is(err, supervisor.ErrAlreadyRunning) { status = http.StatusConflict }
 		writeJSON(w, status, map[string]string{"error": err.Error()})
 		return
 	}
@@ -55,14 +57,12 @@ func (s *Server) engineStart(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) engineStop(w http.ResponseWriter, r *http.Request) {
-	if !s.authorizeEngine(w, r) {
-		return
-	}
+	if !s.authorizeEngine(w, r) { return }
 	if s.engine == nil {
 		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "no engine executable is configured"})
 		return
 	}
-	if err := s.engine.Stop(5 * 1e9); err != nil {
+	if err := s.engine.Stop(5 * time.Second); err != nil {
 		writeJSON(w, http.StatusGatewayTimeout, map[string]string{"error": err.Error()})
 		return
 	}
@@ -70,14 +70,12 @@ func (s *Server) engineStop(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) engineRestart(w http.ResponseWriter, r *http.Request) {
-	if !s.authorizeEngine(w, r) {
-		return
-	}
+	if !s.authorizeEngine(w, r) { return }
 	if s.engine == nil {
 		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "no engine executable is configured"})
 		return
 	}
-	if err := s.engine.Stop(5 * 1e9); err != nil {
+	if err := s.engine.Stop(5 * time.Second); err != nil {
 		writeJSON(w, http.StatusGatewayTimeout, map[string]string{"error": "could not stop engine for restart: " + err.Error()})
 		return
 	}
@@ -87,3 +85,5 @@ func (s *Server) engineRestart(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, http.StatusAccepted, s.engine.Snapshot())
 }
+
+var _ = json.Valid
