@@ -10,7 +10,6 @@ import (
 	"strings"
 	"unicode"
 
-
 	"github.com/echo-leaf/echo-leaf-starrail-universal-server/internal/player"
 	"github.com/echo-leaf/echo-leaf-starrail-universal-server/internal/runtimeinfo"
 	"github.com/echo-leaf/echo-leaf-starrail-universal-server/internal/store"
