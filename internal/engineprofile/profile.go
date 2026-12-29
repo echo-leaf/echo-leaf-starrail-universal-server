@@ -12,24 +12,9 @@ import (
 )
 
 var (
-	idPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,61}[a-z0-9]// Package engineprofile validates declarative external-engine metadata.
-// It deliberately does not install or execute profile-provided scripts.
-package engineprofile
-
-import (
-	"errors"
-	"fmt"
-	"net/url"
-	"path"
-	"regexp"
-	"strings"
-)
-
-var (
-	)
+	idPattern  = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,61}[a-z0-9]$`)
 	shaPattern = regexp.MustCompile(`^[a-fA-F0-9]{64}$`)
 )
-
 type Profile struct {
 	SchemaVersion int          `json:"schema_version"`
 	ID            string       `json:"id"`
