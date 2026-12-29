@@ -44,3 +44,14 @@ func TestEngineRoutesFailClosedWhenNoEngineConfigured(t *testing.T) {
 		t.Fatalf("status=%d body=%s", rec.Code, rec.Body.String())
 	}
 }
+
+func TestEngineRoutesDisabledWithoutToken(t *testing.T) {
+	profiles, err := store.NewJSON(t.TempDir() + "/profiles.json")
+	if err != nil { t.Fatal(err) }
+	handler := NewWithEngine(profiles, versioning.Manifest{SchemaVersion: 1}, nil, "")
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/engine/status", nil))
+	if rec.Code != http.StatusServiceUnavailable {
+		t.Fatalf("status=%d body=%s", rec.Code, rec.Body.String())
+	}
+}
