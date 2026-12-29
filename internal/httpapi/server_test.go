@@ -31,11 +31,11 @@ func TestRuntimeDiagnostics(t *testing.T) {
 		t.Fatalf("status=%d body=%s", r.Code, r.Body.String())
 	}
 	var info struct {
-		GOOS string `json:"goos"`
-		GOARCH string `json:"goarch"`
-		Class string `json:"class"`
-		Termux bool `json:"termux"`
-		PRootHint bool `json:"proot_hint"`
+		GOOS        string   `json:"goos"`
+		GOARCH      string   `json:"goarch"`
+		Class       string   `json:"class"`
+		Termux      bool     `json:"termux"`
+		PRootHint   bool     `json:"proot_hint"`
 		Limitations []string `json:"limitations"`
 	}
 	if err := json.Unmarshal(r.Body.Bytes(), &info); err != nil {
