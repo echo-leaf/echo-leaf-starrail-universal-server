@@ -63,6 +63,12 @@ func TestGenericProfileDoesNotCollideWithPlayerNamespace(t *testing.T) {
 	if playerPut.Code != http.StatusOK {
 		t.Fatalf("player put status=%d body=%s", playerPut.Code, playerPut.Body.String())
 	}
+	genericLookup := httptest.NewRecorder()
+	h.ServeHTTP(genericLookup, httptest.NewRequest(http.MethodGet, "/api/profiles/player:demo", nil))
+	if genericLookup.Code != http.StatusNotFound {
+		t.Fatalf("generic API leaked player namespace: status=%d body=%s", genericLookup.Code, genericLookup.Body.String())
+	}
+
 	genericBody := `{"id":"player:demo","name":"Generic"}`
 	genericPost := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodPost, "/api/profiles", strings.NewReader(genericBody))
@@ -71,6 +77,12 @@ func TestGenericProfileDoesNotCollideWithPlayerNamespace(t *testing.T) {
 	if genericPost.Code != http.StatusCreated {
 		t.Fatalf("generic post status=%d body=%s", genericPost.Code, genericPost.Body.String())
 	}
+	genericGet := httptest.NewRecorder()
+	h.ServeHTTP(genericGet, httptest.NewRequest(http.MethodGet, "/api/profiles/player:demo", nil))
+	if genericGet.Code != http.StatusOK || !strings.Contains(genericGet.Body.String(), "Generic") {
+		t.Fatalf("generic profile read failed: status=%d body=%s", genericGet.Code, genericGet.Body.String())
+	}
+
 	playerGet := httptest.NewRecorder()
 	h.ServeHTTP(playerGet, httptest.NewRequest(http.MethodGet, "/api/player-profiles/demo", nil))
 	if playerGet.Code != http.StatusOK || !strings.Contains(playerGet.Body.String(), "Player") {
