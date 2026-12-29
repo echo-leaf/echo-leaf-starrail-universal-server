@@ -24,7 +24,12 @@ If package configuration asks how to handle a modified configuration file, do no
     go vet ./...
     go run ./cmd/server
 
-Open http://127.0.0.1:8787/health in the phone browser.
+Open these local endpoints in the phone browser:
+
+- http://127.0.0.1:8787/health
+- http://127.0.0.1:8787/api/runtime
+
+The runtime endpoint reports the Go target and conservative Termux/PRoot hints. A Linux result without a PRoot hint is deliberately labeled unknown; it is not proof of native Linux.
 
 ## 4. Optional native build
 
@@ -37,7 +42,13 @@ The default data directory is data. Set SUS_DATA_DIR to choose another directory
 
 A Linux/glibc ARM64 executable built for Debian or Ubuntu inside PRoot is not automatically interchangeable with a native Termux executable. Build and test it inside that Linux userspace, and keep its files separate from the native Termux build.
 
-## 6. What this test proves
+## 6. PRoot process-lifetime warning
+
+PRoot is not a detached-service host. Keep the PRoot session open while the server process is needed, and stop it with its normal interrupt signal before leaving. Do not build a design that assumes a child process can detach and survive after the PRoot session closes. See the [official proot-distro limitations](https://github.com/termux/proot-distro#limitations).
+
+Native Termux is a separate target: it uses Android's userspace and app sandbox, not a standard glibc Linux distribution. See the [Termux execution environment notes](https://github.com/termux/termux-packages/wiki/Termux-execution-environment).
+
+## 7. What this test proves
 
 Passing these steps proves only that the SUS development server runs on the tested Android runtime and that its local management API works. It does not prove:
 - an Android game client can connect;
