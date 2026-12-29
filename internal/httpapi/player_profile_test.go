@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/echo-leaf/echo-leaf-universal-server/internal/store"
-	"github.com/echo-leaf/echo-leaf-universal-server/internal/versioning"
+	"github.com/echo-leaf/echo-leaf-starrail-universal-server/internal/store"
+	"github.com/echo-leaf/echo-leaf-starrail-universal-server/internal/versioning"
 )
 
 func TestPlayerProfileRoundTrip(t *testing.T) {
