@@ -10,12 +10,6 @@ import (
 	"github.com/echo-leaf/echo-leaf-starrail-universal-server/internal/supervisor"
 )
 
-type processManager interface {
-	Start() error
-	Stop(time.Duration) error
-	Snapshot() supervisor.Snapshot
-}
-
 func (s *Server) authorizeEngine(w http.ResponseWriter, r *http.Request) bool {
 	if s.controlToken == "" {
 		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "engine control is disabled: SUS_CONTROL_TOKEN is not configured"})
