@@ -2,7 +2,6 @@ package httpapi
 
 import (
 	"crypto/subtle"
-	"encoding/json"
 	"errors"
 	"net/http"
 	"strings"
@@ -86,4 +85,3 @@ func (s *Server) engineRestart(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusAccepted, s.engine.Snapshot())
 }
 
-var _ = json.Valid
