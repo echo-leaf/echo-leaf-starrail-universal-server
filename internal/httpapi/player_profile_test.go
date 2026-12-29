@@ -116,3 +116,37 @@ func TestPlayerProfileMigrationCreatesBackup(t *testing.T) {
 		t.Fatalf("backup bytes changed: %s", backup)
 	}
 }
+
+func TestPlayerBackupListAndRestore(t *testing.T) {
+	profiles, err := store.NewJSON(t.TempDir() + "/profiles.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	legacy := []byte(`{"schema_version":1,"id":"restore-me","level":4,"characters":[]}`)
+	if err := profiles.Put("player:restore-me", legacy); err != nil {
+		t.Fatal(err)
+	}
+	h := New(profiles, versioning.Manifest{SchemaVersion: 1, Versions: []versioning.Entry{}})
+
+	migrated := httptest.NewRecorder()
+	h.ServeHTTP(migrated, httptest.NewRequest(http.MethodGet, "/api/player-profiles/restore-me", nil))
+	if migrated.Code != http.StatusOK {
+		t.Fatalf("migration status=%d body=%s", migrated.Code, migrated.Body.String())
+	}
+
+	list := httptest.NewRecorder()
+	h.ServeHTTP(list, httptest.NewRequest(http.MethodGet, "/api/player-profiles/restore-me/backups", nil))
+	if list.Code != http.StatusOK || !strings.Contains(list.Body.String(), "schema-v1") {
+		t.Fatalf("backup list status=%d body=%s", list.Code, list.Body.String())
+	}
+
+	restore := httptest.NewRecorder()
+	h.ServeHTTP(restore, httptest.NewRequest(http.MethodPost, "/api/player-profiles/restore-me/restore", nil))
+	if restore.Code != http.StatusOK {
+		t.Fatalf("restore status=%d body=%s", restore.Code, restore.Body.String())
+	}
+	current, ok, err := profiles.Get("player:restore-me")
+	if err != nil || !ok || string(current) != string(legacy) {
+		t.Fatalf("restored bytes mismatch: ok=%v err=%v value=%s", ok, err, current)
+	}
+}
