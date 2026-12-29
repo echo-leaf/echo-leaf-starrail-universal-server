@@ -109,6 +109,11 @@ func main() {
 			if closeErr := server.Close(); closeErr != nil {
 				logger.Error("force close failed", "error", closeErr)
 			}
+			if engine != nil {
+				if engineErr := engine.Close(); engineErr != nil {
+					logger.Error("managed engine shutdown failed", "error", engineErr)
+				}
+			}
 			os.Exit(1)
 		}
 		if engine != nil {
