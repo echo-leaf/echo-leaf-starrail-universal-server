@@ -24,23 +24,36 @@ type Manifest struct {
 
 func Load(path string) (Manifest, error) {
 	raw, err := os.ReadFile(path)
-	if err != nil { return Manifest{}, err }
+	if err != nil {
+		return Manifest{}, err
+	}
 	var m Manifest
-	if err := json.Unmarshal(raw, &m); err != nil { return Manifest{}, fmt.Errorf("decode manifest: %w", err) }
-	if err := m.Validate(); err != nil { return Manifest{}, err }
+	if err := json.Unmarshal(raw, &m); err != nil {
+		return Manifest{}, fmt.Errorf("decode manifest: %w", err)
+	}
+	if err := m.Validate(); err != nil {
+		return Manifest{}, err
+	}
 	return m, nil
 }
 
 func (m Manifest) Validate() error {
-	if m.SchemaVersion != 1 { return fmt.Errorf("unsupported manifest schema_version %d", m.SchemaVersion) }
+	if m.SchemaVersion != 1 {
+		return fmt.Errorf("unsupported manifest schema_version %d", m.SchemaVersion)
+	}
 	seen := make(map[string]bool, len(m.Versions))
 	for _, v := range m.Versions {
-		if v.ID == "" { return errors.New("version id is required") }
-		if seen[v.ID] { return fmt.Errorf("duplicate version id %q", v.ID) }
+		if v.ID == "" {
+			return errors.New("version id is required")
+		}
+		if seen[v.ID] {
+			return fmt.Errorf("duplicate version id %q", v.ID)
+		}
 		seen[v.ID] = true
 		switch v.Status {
 		case "unsupported", "experimental", "tested", "deprecated":
-		default: return fmt.Errorf("version %q has invalid status %q", v.ID, v.Status)
+		default:
+			return fmt.Errorf("version %q has invalid status %q", v.ID, v.Status)
 		}
 		if v.Status == "tested" && (v.ClientBuild == "" || v.Adapter == "") {
 			return fmt.Errorf("tested version %q requires client_build and adapter", v.ID)
@@ -56,6 +69,10 @@ func (m Manifest) Sorted() []Entry {
 }
 
 func (m Manifest) Find(id string) (Entry, bool) {
-	for _, v := range m.Versions { if v.ID == id { return v, true } }
+	for _, v := range m.Versions {
+		if v.ID == id {
+			return v, true
+		}
+	}
 	return Entry{}, false
 }
