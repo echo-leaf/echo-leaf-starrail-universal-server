@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "id": "example-engine",
+  "version": "0.1.0",
+  "license": "REPLACE-WITH-VERIFIED-LICENSE",
+  "runtime": {
+    "goos": ["android"],
+    "goarch": ["arm64"]
+  },
+  "artifact": {
+    "url": "https://example.invalid/engine.tar.gz",
+    "revision": "REPLACE-WITH-IMMUTABLE-TAG-OR-COMMIT",
+    "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  "dependencies": [
+    { "kind": "executable", "name": "java" },
+    { "kind": "directory", "name": "resources" }
+  ],
+  "required_paths": ["config/server.json"],
+  "data_dirs": ["data"],
+  "launch": {
+    "executable": "bin/engine",
+    "args": ["--config", "config/server.json"],
+    "working_dir": ""
+  },
+  "readiness": {
+    "kind": "http",
+    "address": "127.0.0.1:8080",
+    "path": "/health",
+    "timeout_seconds": 30
+  },
+  "stop": {
+    "timeout_seconds": 10
+  }
+}
