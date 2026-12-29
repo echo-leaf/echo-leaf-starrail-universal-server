@@ -7,9 +7,9 @@ type testAdapter struct {
 	name    string
 }
 
-func (a testAdapter) Version() string { return a.version }
-func (a testAdapter) Name() string { return a.name }
-func (a testAdapter) Capabilities() []string  { return []string{"profile-read"} }
+func (a testAdapter) Version() string     { return a.version }
+func (a testAdapter) Name() string        { return a.name }
+func (a testAdapter) Capabilities() []string { return []string{"profile-read"} }
 
 func TestRegistryRegisterAndLookup(t *testing.T) {
 	r := NewRegistry()
