@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -99,7 +100,7 @@ func (m *Manager) Start() error {
 	cmd := exec.Command(m.config.Executable, m.config.Args...)
 	cmd.Dir = m.config.Dir
 	if len(m.config.Env) > 0 {
-		cmd.Env = append(os.Environ(), m.config.Env...)
+		cmd.Env = mergeEnvironment(os.Environ(), m.config.Env)
 	}
 	m.logs.Reset()
 	cmd.Stdout = m.logs
@@ -118,6 +119,24 @@ func (m *Manager) Start() error {
 	m.lastError = ""
 	go m.wait(cmd, done)
 	return nil
+}
+
+func mergeEnvironment(base, overrides []string) []string {
+	values := make(map[string]string, len(base)+len(overrides))
+	for _, item := range base {
+		key, value, ok := strings.Cut(item, "=")
+		if ok { values[key] = value }
+	}
+	for _, item := range overrides {
+		key, value, ok := strings.Cut(item, "=")
+		if ok { values[key] = value }
+	}
+	keys := make([]string, 0, len(values))
+	for key := range values { keys = append(keys, key) }
+	sort.Strings(keys)
+	result := make([]string, 0, len(keys))
+	for _, key := range keys { result = append(result, key+"="+values[key]) }
+	return result
 }
 
 func (m *Manager) wait(cmd *exec.Cmd, done chan struct{}) {
