@@ -42,3 +42,10 @@ func TestProfileValidationRejectsNegativeInventory(t *testing.T) {
 		t.Fatal("expected negative quantity to fail")
 	}
 }
+
+func TestMigrateRejectsUnknownFields(t *testing.T) {
+	raw := []byte(`{"schema_version":2,"id":"p1","level":1,"characters":[],"equipment":[],"inventory":[],"future_field":true}`)
+	if _, err := Migrate(raw); err == nil {
+		t.Fatal("expected unknown field to be rejected rather than discarded")
+	}
+}
