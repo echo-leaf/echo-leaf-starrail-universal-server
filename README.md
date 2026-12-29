@@ -11,6 +11,8 @@ SUS is an experimental, version-adaptable server framework scaffold. The current
 - Version status endpoints: `GET /api/versions` and `GET /api/versions/{version}`.
 - Generic profile endpoints: `POST /api/profiles` and `GET /api/profiles/{id}`.
 - JSON file persistence with atomic replacement.
+- Validated, schema-versioned version manifest; the API reads version status from this manifest.
+- Unit tests for manifest validation, storage persistence, and HTTP API basics.
 - Configurable bind address and data directory.
 
 ## Run
@@ -28,6 +30,7 @@ Environment variables:
 
 - `SUS_ADDR`: listen address (default `127.0.0.1:8787`).
 - `SUS_DATA_DIR`: data directory (default `data`).
+- `SUS_MANIFEST`: version manifest path (default `internal/versioning/manifest.json`).
 
 ## API examples
 
