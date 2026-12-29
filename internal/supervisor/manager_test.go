@@ -27,6 +27,25 @@ func TestNewRejectsInvalidEnvironmentEntry(t *testing.T) {
 	}
 }
 
+
+func TestNewRejectsInvalidEnvironmentNames(t *testing.T) {
+	path, err := os.Executable()
+	if err != nil { t.Fatal(err) }
+	for _, item := range []string{"BAD KEY=value", "9BAD=value", "BAD\x00KEY=value"} {
+		if _, err := New(Config{Executable: path, Env: []string{item}}); err == nil {
+			t.Fatalf("expected invalid environment entry %q to be rejected", item)
+		}
+	}
+}
+
+func TestNewRejectsNonExecutableFile(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "not-executable")
+	if err := os.WriteFile(path, []byte("placeholder"), 0o600); err != nil { t.Fatal(err) }
+	if _, err := New(Config{Executable: path}); err == nil {
+		t.Fatal("expected non-executable file to be rejected")
+	}
+}
+
 func TestStartStatusLogsAndStop(t *testing.T) {
 	path, err := os.Executable()
 	if err != nil {
