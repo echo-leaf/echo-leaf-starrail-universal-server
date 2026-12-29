@@ -11,6 +11,7 @@ import (
 	"unicode"
 
 	"github.com/echo-leaf/echo-leaf-starrail-universal-server/internal/player"
+	"github.com/echo-leaf/echo-leaf-starrail-universal-server/internal/runtimeinfo"
 	"github.com/echo-leaf/echo-leaf-starrail-universal-server/internal/store"
 	"github.com/echo-leaf/echo-leaf-starrail-universal-server/internal/versioning"
 )
@@ -31,6 +32,7 @@ func New(profiles store.Profiles, manifest versioning.Manifest) http.Handler {
 
 func (s *Server) routes() {
 	s.mux.HandleFunc("GET /health", s.health)
+	s.mux.HandleFunc("GET /api/runtime", s.runtime)
 	s.mux.HandleFunc("GET /api/versions", s.versions)
 	s.mux.HandleFunc("GET /api/versions/{version}", s.version)
 	s.mux.HandleFunc("POST /api/profiles", s.createProfile)
@@ -39,6 +41,10 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("GET /api/player-profiles/{id}", s.getPlayerProfile)
 	s.mux.HandleFunc("GET /api/player-profiles/{id}/backups", s.listPlayerBackups)
 	s.mux.HandleFunc("POST /api/player-profiles/{id}/restore", s.restorePlayerBackup)
+}
+
+func (s *Server) runtime(w http.ResponseWriter, _ *http.Request) {
+	writeJSON(w, http.StatusOK, runtimeinfo.Detect())
 }
 
 func (s *Server) health(w http.ResponseWriter, _ *http.Request) {
