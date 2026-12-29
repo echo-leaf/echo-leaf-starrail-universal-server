@@ -13,7 +13,7 @@ func validProfile() Profile {
 		Dependencies: []Dependency{{Kind: "executable", Name: "java"}, {Kind: "directory", Name: "resources"}},
 		RequiredPaths: []string{"config/server.json"},
 		DataDirs: []string{"data"},
-		Launch: Launch{Executable: "bin/engine", Args: []string{"--config", "config/server.json"}, WorkingDir: "."},
+		Launch: Launch{Executable: "bin/engine", Args: []string{"--config", "config/server.json"}, WorkingDir: ""},
 		Readiness: Readiness{Kind: "http", Address: "127.0.0.1:8080", Path: "/health", TimeoutSeconds: 30},
 		Stop: StopPolicy{TimeoutSeconds: 10},
 	}
