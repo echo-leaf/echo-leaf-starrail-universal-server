@@ -9,10 +9,10 @@ The roadmap is compatibility-first. Generic infrastructure is useful only when i
 - [x] Adapter registry contract.
 - [x] Request IDs, request logging, panic recovery, and bounded JSON input.
 - [x] Loopback-only bind guard.
-- [ ] Supported Go toolchain matrix and formatting enforcement.
+- [x] Supported Go toolchain matrix (Go 1.26 and 1.27) and formatting enforcement.
 - [ ] Durable storage envelope, fsync, corruption handling, and backup rotation.
-- [ ] Avoid generic-profile/player-profile storage key collisions.
-- [ ] Strict schema decoding to prevent silent field loss.
+- [x] Avoid generic-profile/player-profile storage key collisions with separate key namespaces and legacy reads.
+- [x] Strict schema decoding to prevent silent field loss.
 
 ## Stage 1 — Android runtime proof
 - [ ] Build and run natively inside Termux on ARM64 Android 14 without root.
