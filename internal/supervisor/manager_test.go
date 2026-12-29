@@ -1,0 +1,82 @@
+package supervisor
+
+import (
+	"errors"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+)
+
+func TestNewRequiresExistingExecutable(t *testing.T) {
+	_, err := New(Config{Executable: filepath.Join(t.TempDir(), "missing")})
+	if err == nil {
+		t.Fatal("expected missing executable error")
+	}
+}
+
+func TestNewRejectsInvalidEnvironmentEntry(t *testing.T) {
+	path, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = New(Config{Executable: path, Env: []string{"NOT_A_VALID_ENV"}})
+	if err == nil {
+		t.Fatal("expected invalid environment entry error")
+	}
+}
+
+func TestStartStatusLogsAndStop(t *testing.T) {
+	path, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	manager, err := New(Config{
+		Executable: path,
+		Args:       []string{"-test.run=TestSupervisorHelperProcess"},
+		Env:        []string{"SUS_SUPERVISOR_HELPER=1", "SUS_SUPERVISOR_SLEEP=1"},
+		LogLimit:   4096,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := manager.Start(); err != nil {
+		t.Fatal(err)
+	}
+	if err := manager.Start(); !errors.Is(err, ErrAlreadyRunning) {
+		t.Fatalf("second Start() error=%v, want ErrAlreadyRunning", err)
+	}
+	deadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) {
+		if strings.Contains(manager.Snapshot().LogTail, "supervisor-helper-ready") {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if !strings.Contains(manager.Snapshot().LogTail, "supervisor-helper-ready") {
+		t.Fatal("helper output was not captured")
+	}
+	if err := manager.Stop(2 * time.Second); err != nil {
+		t.Fatalf("Stop() error=%v", err)
+	}
+	status := manager.Snapshot()
+	if status.Running {
+		t.Fatal("process is still marked running after Stop")
+	}
+	if status.ExitCode == nil {
+		t.Fatal("expected an exit code after process stopped")
+	}
+}
+
+func TestSupervisorHelperProcess(t *testing.T) {
+	if os.Getenv("SUS_SUPERVISOR_HELPER") != "1" {
+		return
+	}
+	_, _ = os.Stdout.WriteString("supervisor-helper-ready\n")
+	if os.Getenv("SUS_SUPERVISOR_SLEEP") == "1" {
+		for {
+			time.Sleep(time.Second)
+		}
+	}
+}
