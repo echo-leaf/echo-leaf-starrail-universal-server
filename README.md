@@ -1,6 +1,6 @@
 # StarRail Universal Server (SUS)
 
-SUS is an experimental, compatibility-first server framework scaffold. It separates runtime, management API, neutral data model, version adapters, and client integration tests.
+SUS is an experimental Android hosting/control plane and compatibility evidence framework. It is not itself a playable game server or a game protocol implementation.
 
 > Compatibility notice: this repository is not a playable private server and does not implement a Star Rail game protocol adapter. Version 5.0 is explicitly marked unsupported. No client build has passed an SUS integration test.
 
@@ -14,7 +14,7 @@ SUS is an experimental, compatibility-first server framework scaffold. It separa
 - Example deterministic turn-based simulation package (not game logic).
 - Structured JSON logs, request IDs, panic recovery, bounded JSON input, and graceful shutdown.
 - Loopback-only bind guard until authentication and TLS are implemented.
-- GitHub Actions checks for Go 1.26 and 1.27, formatting, vet, and tests.
+- GitHub Actions checks for Go 1.26 and 1.27, formatting, vet, tests, and separate Android/Linux ARM64 cross-build artifacts.
 
 ## Important platform distinction
 
@@ -42,13 +42,14 @@ Environment variables:
 
 ## Android / Termux
 
-See docs/ANDROID.md. Native Termux ARM64 execution must be verified separately from Linux ARM64 under PRoot; neither implies Android game-client compatibility.
+See docs/ANDROID.md. CI now produces separate Android ABI binaries and a Linux ARM64 PRoot binary. Cross-compilation is not on-device validation.
 
 ## Development direction
 
 The roadmap prioritizes Android runtime proof, an adapter lifecycle, exact client-build matching, and repeatable compatibility tests. Generic simulation expansion is not a compatibility milestone.
 
 - Architecture and project direction: docs/ARCHITECTURE.md
+- Public project research and revised scope: docs/RESEARCH-ANDROID-COMPATIBILITY.md
 - Roadmap: docs/ROADMAP.md
 - Compatibility policy: docs/COMPATIBILITY.md
 
