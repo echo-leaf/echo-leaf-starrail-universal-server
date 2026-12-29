@@ -2,7 +2,7 @@
 
 ## Product goal
 
-SUS is an experimental server framework intended to host explicitly supported client builds through isolated, version-specific adapters, while keeping the server buildable on an Android ARM64 phone for local development.
+SUS is an experimental Android hosting/control plane and compatibility evidence framework. It is designed to run on a broad set of Android ABIs and manage an explicitly supplied, independently licensed server engine. SUS itself does not implement the game's network protocol.
 
 These are three independent targets:
 
@@ -14,7 +14,8 @@ A Linux ARM64 server binary does not imply an Android APK. A server running on A
 
 ## Layer boundaries
 
-- Runtime: process lifecycle, configuration, local hosting, storage, logging, and diagnostics.
+- Runtime: process lifecycle, configuration, local hosting, storage, logging, diagnostics, and supervised child-process management.
+- Engine integration: a narrow adapter around a separately supplied server engine; engine code and licenses remain independently auditable.
 - Management API: health, version metadata, diagnostics, and local administration. This API is not the game protocol.
 - Domain model: neutral player/save concepts with explicit schema versions and lossless migrations.
 - Adapter boundary: one independently testable adapter per supported client build or compatible build family. Each adapter declares its exact client build, revision, capabilities, and data requirements.
@@ -43,11 +44,16 @@ Do not infer compatibility from a marketing version label, an ARM64 artifact, or
 ## Development priorities
 
 1. Keep the build, CI, storage, and API safe and predictable.
-2. Verify a native Termux ARM64 build and a separate Linux ARM64/PRoot build.
+2. Build Android ARM64/ARMv7/x86_64/x86 artifacts and a separate Linux ARM64/PRoot artifact; then verify each on actual devices/runtimes.
 3. Finish the adapter lifecycle and compatibility harness before implementing version-specific behavior.
-4. Implement only adapters supported by public documentation or an explicitly authorized test environment.
+4. Integrate only server engines and adapters whose license and use are explicitly reviewed, and whose client compatibility is supported by public documentation or an explicitly authorized test environment.
 5. Do not spend compatibility effort expanding generic combat simulation or speculative game data models.
 
 ## Explicit non-goals
 
 SUS does not provide DRM circumvention, anti-cheat bypasses, credential theft, unauthorized access, or copyrighted game assets. Protocol-related implementation must remain within lawful authorization and independently testable boundaries.
+
+
+## Public research
+
+See [RESEARCH-ANDROID-COMPATIBILITY.md](RESEARCH-ANDROID-COMPATIBILITY.md) for the comparison of maintained and archived public projects, the Android support matrix, and the evidence levels used for compatibility claims.
