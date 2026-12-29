@@ -14,16 +14,22 @@
 - [x] Explicit player profile schema v1 to v2 migration and validation tests.
 - [x] Typed player profile HTTP endpoints.
 - [x] One-time pre-migration backup for legacy v1 player profiles.
-- [x] GitHub Actions workflow for formatting, vet, and tests.
+- [x] Backup listing and explicit restore endpoints.
+- [x] Generic deterministic turn-based simulation module with strike, guard, and heal actions.
+- [x] Structured JSON logging and graceful HTTP server shutdown.
+- [x] Refuse non-loopback binds until authentication and TLS are implemented.
+- [x] GitHub Actions workflow for Go formatting, vet, and tests.
 
-## Next engineering stages
-- [ ] Add explicit restore/list endpoints for migration backups.
-- [ ] Add structured logging and graceful shutdown.
-- [ ] Add authentication and rate limits before any non-loopback deployment.
-- [ ] Add a generic deterministic turn-based simulation test module, independent of proprietary game logic.
-- [ ] Add integration fixtures for explicitly authorized test clients.
+## Remaining implementation stages
+- [ ] Authentication and authorization for trusted remote access.
+- [ ] TLS configuration and rate limiting.
+- [ ] Stronger storage durability: fsync, versioned envelope, corruption recovery, and backup rotation.
+- [ ] Deterministic simulation extensions: effects, cooldowns, teams, battle state persistence, and replay fixtures.
+- [ ] Adapter lifecycle, capability negotiation, and compatibility test harness.
+- [ ] Integration fixtures for explicitly authorized test clients.
+- [ ] Browser-based admin dashboard after API behavior is stable.
 - [ ] Verify CI results and fix any build/test failures.
-- [ ] Add a small browser-based admin dashboard after API behavior is stable.
+- [ ] Document and test an end-to-end Android Termux build on ARM64.
 
 ## Compatibility gate
-A version can only be marked `tested` after a named client build passes repeatable integration tests. Until then it must remain `unsupported` or `experimental`.
+A version can only be marked `tested` after a named client build passes repeatable integration tests. Until then it must remain `unsupported` or `experimental`. The current code is a generic server framework scaffold, not a playable private server.
