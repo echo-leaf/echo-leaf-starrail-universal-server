@@ -60,3 +60,22 @@ func TestJSONListByPrefix(t *testing.T) {
 		t.Fatalf("unexpected keys: %#v", got)
 	}
 }
+
+func TestJSONWriteLeavesNoTemporaryFiles(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "profiles.json")
+	s, err := NewJSON(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Put("p1", json.RawMessage(`{"ok":true}`)); err != nil {
+		t.Fatal(err)
+	}
+	matches, err := filepath.Glob(filepath.Join(dir, ".profiles-*.tmp"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(matches) != 0 {
+		t.Fatalf("temporary files left behind: %#v", matches)
+	}
+}
