@@ -7,15 +7,17 @@ import (
 	"strings"
 
 	"github.com/echo-leaf/echo-leaf-starrail-universal-server/internal/store"
+	"github.com/echo-leaf/echo-leaf-starrail-universal-server/internal/versioning"
 )
 
 type Server struct {
 	profiles store.Profiles
+	manifest versioning.Manifest
 	mux      *http.ServeMux
 }
 
-func New(profiles store.Profiles) http.Handler {
-	s := &Server{profiles: profiles, mux: http.NewServeMux()}
+func New(profiles store.Profiles, manifest versioning.Manifest) http.Handler {
+	s := &Server{profiles: profiles, manifest: manifest, mux: http.NewServeMux()}
 	s.routes()
 	return s.mux
 }
@@ -34,23 +36,18 @@ func (s *Server) health(w http.ResponseWriter, _ *http.Request) {
 
 func (s *Server) versions(w http.ResponseWriter, _ *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{
-		"versions": []map[string]any{
-			{"id": "5.0", "status": "unsupported", "tested": false, "note": "No verified 5.0 protocol adapter is included."},
-		},
+		"schema_version": s.manifest.SchemaVersion,
+		"versions": s.manifest.Sorted(),
 	})
 }
 
 func (s *Server) version(w http.ResponseWriter, r *http.Request) {
-	version := r.PathValue("version")
-	if version != "5.0" {
+	entry, ok := s.manifest.Find(r.PathValue("version"))
+	if !ok {
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": "version not found"})
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{
-		"id": "5.0", "status": "unsupported", "tested": false,
-		"capabilities": []string{},
-		"note": "Placeholder only; this does not provide game protocol compatibility.",
-	})
+	writeJSON(w, http.StatusOK, entry)
 }
 
 func (s *Server) createProfile(w http.ResponseWriter, r *http.Request) {
