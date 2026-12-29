@@ -66,3 +66,19 @@ func TestRejectsNULInArguments(t *testing.T) {
 		t.Fatal("expected NUL argument to be rejected")
 	}
 }
+
+func TestRejectsLaunchExecutableTraversal(t *testing.T) {
+	p := validProfile()
+	p.Launch.Executable = "../../outside/bin/engine"
+	if err := p.Validate(); err == nil {
+		t.Fatal("expected launch executable path traversal to be rejected")
+	}
+}
+
+func TestRejectsTrailingHyphenInID(t *testing.T) {
+	p := validProfile()
+	p.ID = "demo-engine-"
+	if err := p.Validate(); err == nil {
+		t.Fatal("expected trailing hyphen in id to be rejected")
+	}
+}
