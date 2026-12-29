@@ -28,7 +28,16 @@ The roadmap is mobile-host-first and evidence-based. SUS is a hosting/control pl
 - [x] Implement supervisor core with start/stop, bounded logs, exit status, and interrupt-then-kill timeout.
 - [x] Wire supervisor to bearer-token-protected local status/start/stop/restart routes (requires a 32+ character secret; loopback bind remains enforced).
 - [ ] Add storage preflight, free-space checks, ABI detection, and actionable runtime diagnostics.
+- [ ] Add startup/readiness timeouts and health probes; process-alive must not be confused with engine-ready.
 - [ ] Test foreground/background behavior and recovery on named Android versions and vendors.
+
+## Stage 2.5 — Declarative engine profiles (new priority)
+- [ ] Define a versioned engine-profile schema: runtime, dependencies, ABI, files, checksums, data paths, launch args, readiness probe, stop policy and license metadata.
+- [ ] Add profile validation and a dry-run preflight that never executes install scripts.
+- [ ] Support ordered dependency checks and multi-process dependency declarations without implicit shell execution.
+- [ ] Add safe staged updates: backup → stage → verify hashes → switch → readiness check → rollback on failure.
+- [ ] Record immutable artifact URL/revision/checksum and the exact resource snapshot fingerprint.
+- [ ] Create a minimal mock engine profile for CI lifecycle tests before integrating any third-party engine.
 
 ## Stage 3 — Adapter and compatibility harness
 - [ ] Adapter lifecycle: initialization, validation, shutdown, and health reporting.
@@ -39,7 +48,8 @@ The roadmap is mobile-host-first and evidence-based. SUS is a hosting/control pl
 
 ## Stage 4 — Engine integration
 - [ ] Review a candidate engine's license, runtime dependencies, exact client build, and resource requirements; prioritize a native Termux proof of concept before PRoot.
-- [ ] Test a legally usable engine on native Termux ARM64; treat the historical LunarCore-on-Android guide as a method reference only, not proof of current client support.
+- [ ] Use the LunarCore-on-Android scripts as a deployment-structure reference only; do not copy mutable nightly downloads, unpinned dependencies or destructive update behavior.
+- [ ] Test a legally usable engine on native Termux ARM64 only after profile validation and runtime preflight.
 - [ ] Run a separately licensed candidate in ARM64 PRoot only if native Termux dependencies prevent execution; do not merge third-party code/assets without license review.
 - [ ] Verify Android-client connectivity separately from Android server hosting.
 
@@ -62,4 +72,5 @@ The roadmap is mobile-host-first and evidence-based. SUS is a hosting/control pl
 - Android ABI cross-builds are not device support guarantees.
 - No project is considered fully compatible without named-build integration tests and per-feature regression evidence.
 - See RESEARCH-ANDROID-COMPATIBILITY.md.
+- See RESEARCH-ANDROID-HOSTING.md for the tutorial audit and declarative engine-profile direction.
 - See ARCHITECTURE.md and COMPATIBILITY.md.
