@@ -10,9 +10,9 @@ import (
 type legacyProfileV1 struct {
 	SchemaVersion int         `json:"schema_version"`
 	ID            string      `json:"id"`
-	DisplayName string      `json:"display_name,omitempty"`
-	Level       int         `json:"level"`
-	Characters  []Character `json:"characters,omitempty"`
+	DisplayName   string      `json:"display_name,omitempty"`
+	Level         int         `json:"level"`
+	Characters    []Character `json:"characters,omitempty"`
 }
 
 // Migrate upgrades supported historical profile JSON to the current schema.
