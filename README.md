@@ -1,6 +1,6 @@
 # StarRail Universal Server (SUS)
 
-SUS is an experimental, version-adaptable server framework scaffold. It currently provides a small HTTP management API, generic JSON-backed profile storage, version metadata, a pluggable adapter contract, and a versioned generic player-data model.
+SUS is an experimental, version-adaptable server framework scaffold. It currently provides a small HTTP management API, JSON-backed profile storage, version metadata, a pluggable adapter contract, and a versioned generic player-data model.
 
 > **Compatibility notice:** this repository is not a playable private server and does not currently implement any proprietary game protocol. Version 5.0 is explicitly marked `unsupported`. No client build has passed an integration test.
 
@@ -10,11 +10,12 @@ SUS is an experimental, version-adaptable server framework scaffold. It currentl
 - Health endpoint: `GET /health`.
 - Version status endpoints: `GET /api/versions` and `GET /api/versions/{version}`.
 - Generic profile endpoints: `POST /api/profiles` and `GET /api/profiles/{id}`.
+- Typed player profile endpoints: `PUT /api/player-profiles/{id}` and `GET /api/player-profiles/{id}`.
 - JSON file persistence with atomic replacement.
 - Validated, schema-versioned version manifest; the API reads version status from this manifest.
 - Adapter registry contract for isolated version-specific implementations.
 - Generic player profile structures for characters, equipment, and inventory.
-- Explicit player profile schema migration from v1 to v2.
+- Explicit player profile schema migration from v1 to v2, with a pre-migration backup stored under a separate key.
 - Unit tests for manifest validation, storage persistence, player migration, and HTTP API basics.
 - GitHub Actions workflow for formatting, static analysis, and tests.
 
@@ -36,16 +37,23 @@ Environment variables:
 - `SUS_DATA_DIR`: data directory (default `data`).
 - `SUS_MANIFEST`: version manifest path (default `internal/versioning/manifest.json`).
 
-## API examples
+## Player profile API
+
+Create or replace a typed player profile:
 
 ```sh
-curl http://127.0.0.1:8787/health
-curl http://127.0.0.1:8787/api/versions
-curl -X POST http://127.0.0.1:8787/api/profiles \
+curl -X PUT http://127.0.0.1:8787/api/player-profiles/demo \
   -H 'Content-Type: application/json' \
-  -d '{"id":"demo","display_name":"Demo Player"}'
-curl http://127.0.0.1:8787/api/profiles/demo
+  -d '{"schema_version":2,"id":"demo","display_name":"Demo","level":10,"characters":[],"equipment":[],"inventory":[]}'
 ```
+
+Read a profile (supported v1 records are migrated to v2 on read, after a one-time backup):
+
+```sh
+curl http://127.0.0.1:8787/api/player-profiles/demo
+```
+
+Migration backups are kept in the JSON store using the key prefix `player-backup:`. This is a development storage mechanism, not a substitute for an external backup strategy.
 
 ## Android / Termux
 
