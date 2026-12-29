@@ -8,7 +8,8 @@ import (
 )
 
 type legacyProfileV1 struct {
-	ID          string      `json:"id"`
+	SchemaVersion int         `json:"schema_version"`
+	ID            string      `json:"id"`
 	DisplayName string      `json:"display_name,omitempty"`
 	Level       int         `json:"level"`
 	Characters  []Character `json:"characters,omitempty"`
