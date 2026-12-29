@@ -1,0 +1,101 @@
+# Research findings: Android hosting and client compatibility
+
+Last reviewed: 2026-12-30
+
+This document records public project patterns that informed SUS's revised direction. It is an architecture review, not a claim that SUS is a playable game server.
+
+## Findings from public projects
+
+### March7thHoney
+
+Repository: https://github.com/Mar7thDev/March7thHoney
+
+Observed public design:
+- Separates protocol definitions, generated code, game server, web server, common/domain code, and tooling.
+- Pins the protobuf compiler/runtime versions and generates language bindings during build.
+- Keeps protocol definitions version-specific rather than assuming a marketing version is enough.
+- Uses resource caches external to the source repository and has explicit resource export/fill/verification workflows.
+- Publishes separate runtime artifacts, including Linux ARM64.
+- Has resource-independent regression gates and additional resource-backed suites.
+- Its protocol guide records that the 5.0 beta schema is based on a specific Windows beta build, and also distinguishes schema work from real-client verification. Its 5.0 notes explicitly say some work has not been checked with a real client.
+
+What SUS should learn:
+- A protocol/schema layer must be versioned and generated reproducibly.
+- Resource/data snapshots need fingerprints and independent validation.
+- Linux ARM64 publishing is a useful deployment target, but is not Android-native support.
+- A successful compile or schema generation is not client compatibility evidence.
+
+### hsr-local
+
+Repository: https://github.com/lcxs1/hsr-local
+
+Observed public design:
+- Uses exact build identifiers and separate profiles for multiple client builds.
+- Documents which client/platform was tested and which features remain incomplete.
+- Separates dispatch/SDK HTTP behavior from the UDP/KCP game transport.
+- Its README records real-device test results for specific client builds, but the project was archived in November 2026.
+
+What SUS should learn:
+- One server process should select one explicit client profile unless multi-profile isolation is designed and tested.
+- Transport, dispatch, login, state synchronization, and gameplay should be tracked as separate acceptance areas.
+- An archived project is useful evidence, not a maintained upstream to depend on.
+
+### QingqueSR
+
+Repository: https://github.com/threwawaythisaccount/qingque-sr
+
+Observed public design:
+- Uses Go and separates command entry point, game server, protobuf package, configuration, and SDK HTTP server.
+- Its README describes a deliberately small MOC-simulation scope, not full gameplay.
+
+What SUS should learn:
+- Go is a viable implementation language for a modular server and tooling.
+- The language choice alone does not supply protocol coverage, resources, or gameplay implementation.
+
+### Himeko Nova SR
+
+Repository: https://github.com/OrihaWeave/Himeko-Nova-SR
+
+Observed public design:
+- Separates dispatch and game server processes.
+- Documents a specific supported client version and runtime target.
+- Describes KCP/UDP transport separately from HTTP dispatch.
+
+What SUS should learn:
+- Platform and client version requirements must be explicit.
+- Separate services may be justified by actual protocol architecture, but SUS should not split processes without an operational need.
+
+### ppSR public references
+
+Public search surfaced Android-labelled ppSR tutorials for beta 4.2 and 4.5, but did not establish a maintained public source repository or prove that the game server itself was hosted on an Android phone. A tutorial showing an Android client is not evidence of Android server-host support. SUS must not infer either from the title alone.
+
+## Revised product decision
+
+SUS will not attempt to recreate a complete game protocol from guesses or claim universal compatibility. The existing Go project is a mobile hosting/control plane and compatibility evidence framework, not a game gateway.
+
+The implementation direction is:
+1. Produce distinct Android-native and Linux/PRoot binaries for the Go host.
+2. Add a safe process supervisor for an explicitly supplied, independently licensed server executable.
+3. Record exact client build, client platform, server engine/version, runtime ABI, resource snapshot fingerprint, feature coverage, and test evidence.
+4. Keep the engine integration behind a narrow adapter contract. Do not copy third-party code or assets without reviewing its license and obtaining an explicit project decision.
+5. Reject unknown client builds and unsupported ABIs rather than silently claiming support.
+
+## Android support policy
+
+"Any Android phone" is not a testable blanket guarantee. SUS will target the Android ABIs supported by Go and commonly used by Termux:
+- Android ARM64
+- Android ARMv7
+- Android x86_64
+- Android x86
+
+A CI cross-build proves only that a binary was produced. Device support additionally requires on-device execution tests for Android version, ABI, memory pressure, storage permissions, networking, and background/process lifetime. Android's background-service rules and vendor battery management can stop a long-running process; a terminal process cannot promise daemon-like uptime on every device.
+
+## Compatibility acceptance levels
+
+- `buildable`: CI can compile the target artifact.
+- `runtime-smoke-tested`: executable starts on a named device/runtime and management API responds.
+- `client-connected`: a named client build completes the documented connection/login test in an authorized environment.
+- `feature-tested`: each claimed gameplay/system capability has repeatable tests.
+- `supported`: all required suites pass for the exact client build, engine revision, runtime and resource snapshot.
+
+No level implies the next one.
