@@ -12,7 +12,21 @@ import (
 )
 
 var (
-	idPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{1,62}$`)
+	idPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,61}[a-z0-9]// Package engineprofile validates declarative external-engine metadata.
+// It deliberately does not install or execute profile-provided scripts.
+package engineprofile
+
+import (
+	"errors"
+	"fmt"
+	"net/url"
+	"path"
+	"regexp"
+	"strings"
+)
+
+var (
+	)
 	shaPattern = regexp.MustCompile(`^[a-fA-F0-9]{64}$`)
 )
 
@@ -99,6 +113,11 @@ func (p Profile) Validate() error {
 	}
 	if strings.TrimSpace(p.Launch.Executable) == "" || strings.ContainsRune(p.Launch.Executable, 0) {
 		return errors.New("launch executable is required")
+	}
+	if !path.IsAbs(p.Launch.Executable) {
+		if err := validateRelativePath(p.Launch.Executable); err != nil {
+			return fmt.Errorf("launch executable: %w", err)
+		}
 	}
 	if err := validateOptionalRelativePath(p.Launch.WorkingDir); err != nil {
 		return fmt.Errorf("launch working_dir: %w", err)
