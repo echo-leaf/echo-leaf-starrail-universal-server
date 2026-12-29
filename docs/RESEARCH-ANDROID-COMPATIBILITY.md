@@ -67,15 +67,21 @@ What SUS should learn:
 
 ### ppSR public references
 
-Public search surfaced Android-labelled ppSR tutorials for beta 4.2 and 4.5, but did not establish a maintained public source repository or prove that the game server itself was hosted on an Android phone. A tutorial showing an Android client is not evidence of Android server-host support. SUS must not infer either from the title alone.
+Public search surfaced Android-labelled ppSR tutorials for beta 4.2 and 4.5, but their titles/descriptions do not establish 5.0 support or conclusively prove which component is hosted on the phone. A separate historical LunarCore-on-Android repository does document server hosting in Termux. Treat it as an implementation reference requiring current validation, not as proof of ppSR 5.0 compatibility.
+
+### Android-native hosting tutorial found
+
+A community repository, https://github.com/kostas214/LunarCore-on-Android, documents installing a LunarCore server implementation in Termux, starting it locally, and using an offline mode. This is direct evidence that an Android phone can host at least one historical server implementation under Termux. It does not establish support for ppSR 5.0, the current client build, or this user's device. The repository's instructions are historical and must be revalidated before use; do not execute remote install scripts blindly. A separate YouTube search surfaced ppSR Android self-hosting videos for beta 4.2 and 4.5, but no verifiable 5.0 server-host tutorial.
+
+This finding changes task priority: test native Termux ARM64 first, not PRoot first. Use PRoot only as a fallback for a candidate whose dependencies require a conventional Linux userspace. Keep client-on-Android and server-on-Android as separate test records.
 
 ## Revised product decision
 
 SUS will not attempt to recreate a complete game protocol from guesses or claim universal compatibility. The existing Go project is a mobile hosting/control plane and compatibility evidence framework, not a game gateway.
 
 The implementation direction is:
-1. Produce distinct Android-native and Linux/PRoot binaries for the Go host.
-2. Add a safe process supervisor for an explicitly supplied, independently licensed server executable.
+1. Prove the native Termux ARM64 path on a real Android 14 device first; retain distinct Android-native and Linux/PRoot binaries for the Go host.
+2. Add a safe process supervisor and bearer-token-protected local control API for an explicitly supplied, independently licensed server executable.
 3. Record exact client build, client platform, server engine/version, runtime ABI, resource snapshot fingerprint, feature coverage, and test evidence.
 4. Keep the engine integration behind a narrow adapter contract. Do not copy third-party code or assets without reviewing its license and obtaining an explicit project decision.
 5. Reject unknown client builds and unsupported ABIs rather than silently claiming support.
