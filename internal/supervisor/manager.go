@@ -154,7 +154,9 @@ func mergeEnvironment(base, overrides []string) []string {
 	}
 	for _, item := range overrides {
 		key, value, ok := strings.Cut(item, "=")
-		if ok { values[key] = value }
+		if ok {
+			values[key] = value
+		}
 	}
 	keys := make([]string, 0, len(values))
 	for key := range values {
