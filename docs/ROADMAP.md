@@ -11,7 +11,7 @@ The roadmap is mobile-host-first and evidence-based. SUS is a hosting/control pl
 - [x] Loopback-only bind guard.
 - [x] Conservative runtime diagnostics endpoint for Android/Linux/PRoot hints.
 - [x] Supported Go toolchain matrix (Go 1.26 and 1.27) and formatting enforcement.
-- [ ] Durable storage envelope, fsync, corruption handling, and backup rotation.
+- [ ] Complete storage durability: directory fsync after rename, corruption recovery, and backup rotation. Current JSON writes use a unique same-directory temporary file, fsync its contents, then atomically rename it.
 - [x] Avoid generic-profile/player-profile storage key collisions with separate key namespaces and legacy reads.
 - [x] Strict schema decoding to prevent silent field loss.
 
