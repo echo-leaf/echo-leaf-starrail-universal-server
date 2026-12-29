@@ -5,17 +5,17 @@ import "testing"
 func validProfile() Profile {
 	return Profile{
 		SchemaVersion: 1,
-		ID: "demo-engine",
-		Version: "1.2.3",
-		License: "MIT",
-		Runtime: Runtime{GOOS: []string{"android"}, GOARCH: []string{"arm64"}},
-		Artifact: Artifact{URL: "https://example.org/engine.tar.gz", Revision: "v1.2.3", SHA256: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},
-		Dependencies: []Dependency{{Kind: "executable", Name: "java"}, {Kind: "directory", Name: "resources"}},
+		ID:            "demo-engine",
+		Version:       "1.2.3",
+		License:       "MIT",
+		Runtime:       Runtime{GOOS: []string{"android"}, GOARCH: []string{"arm64"}},
+		Artifact:      Artifact{URL: "https://example.org/engine.tar.gz", Revision: "v1.2.3", SHA256: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},
+		Dependencies:  []Dependency{{Kind: "executable", Name: "java"}, {Kind: "directory", Name: "resources"}},
 		RequiredPaths: []string{"config/server.json"},
-		DataDirs: []string{"data"},
-		Launch: Launch{Executable: "bin/engine", Args: []string{"--config", "config/server.json"}, WorkingDir: ""},
-		Readiness: Readiness{Kind: "http", Address: "127.0.0.1:8080", Path: "/health", TimeoutSeconds: 30},
-		Stop: StopPolicy{TimeoutSeconds: 10},
+		DataDirs:      []string{"data"},
+		Launch:        Launch{Executable: "bin/engine", Args: []string{"--config", "config/server.json"}},
+		Readiness:     Readiness{Kind: "http", Address: "127.0.0.1:8080", Path: "/health", TimeoutSeconds: 30},
+		Stop:          StopPolicy{TimeoutSeconds: 10},
 	}
 }
 
