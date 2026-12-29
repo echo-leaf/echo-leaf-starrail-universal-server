@@ -18,7 +18,8 @@ SUS is an experimental, version-adaptable server framework scaffold. It currentl
 - Explicit player profile schema migration from v1 to v2, with backup listing and restore endpoints.
 - Deterministic generic turn-based simulation module (strike, guard, heal) with repeatable ordering.
 - Structured JSON logs, graceful shutdown, and a loopback-only bind guard until authentication/TLS are implemented.
-- Unit tests for manifest validation, storage persistence, player migration, and HTTP API basics.
+- Per-request trace IDs, request logs, panic recovery, and JSON request validation with a 1 MiB limit.
+- Unit tests for manifest validation, storage persistence, player migration, and HTTP middleware.
 - GitHub Actions workflow for formatting, static analysis, and tests.
 
 ## Run
@@ -38,6 +39,10 @@ Environment variables:
 - `SUS_ADDR`: listen address (default `127.0.0.1:8787`).
 - `SUS_DATA_DIR`: data directory (default `data`).
 - `SUS_MANIFEST`: version manifest path (default `internal/versioning/manifest.json`).
+
+## JSON write requests
+
+Write endpoints require `Content-Type: application/json`. Request bodies are limited to 1 MiB; oversized requests return HTTP 413 and malformed JSON returns HTTP 400. Every response includes an `X-Request-ID` header. The server logs request method, path, status, response bytes, and duration without logging request bodies.
 
 ## Player profile API
 
