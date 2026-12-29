@@ -55,6 +55,45 @@ func TestProfileRoundTrip(t *testing.T) {
 	}
 }
 
+func TestGenericProfileDoesNotCollideWithPlayerNamespace(t *testing.T) {
+	h := testHandler(t)
+	playerBody := `{"schema_version":2,"id":"demo","display_name":"Player","level":1,"characters":[],"equipment":[],"inventory":[]}`
+	playerPut := httptest.NewRecorder()
+	h.ServeHTTP(playerPut, playerPutRequest("/api/player-profiles/demo", playerBody))
+	if playerPut.Code != http.StatusOK {
+		t.Fatalf("player put status=%d body=%s", playerPut.Code, playerPut.Body.String())
+	}
+	genericBody := `{"id":"player:demo","name":"Generic"}`
+	genericPost := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodPost, "/api/profiles", strings.NewReader(genericBody))
+	req.Header.Set("Content-Type", "application/json")
+	h.ServeHTTP(genericPost, req)
+	if genericPost.Code != http.StatusCreated {
+		t.Fatalf("generic post status=%d body=%s", genericPost.Code, genericPost.Body.String())
+	}
+	playerGet := httptest.NewRecorder()
+	h.ServeHTTP(playerGet, httptest.NewRequest(http.MethodGet, "/api/player-profiles/demo", nil))
+	if playerGet.Code != http.StatusOK || !strings.Contains(playerGet.Body.String(), "Player") {
+		t.Fatalf("player record was affected: status=%d body=%s", playerGet.Code, playerGet.Body.String())
+	}
+}
+
+func TestLegacyUnprefixedGenericProfileCanStillBeRead(t *testing.T) {
+	profiles, err := store.NewJSON(t.TempDir() + "/profiles.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := profiles.Put("legacy", json.RawMessage(`{"id":"legacy","name":"Old"}`)); err != nil {
+		t.Fatal(err)
+	}
+	h := New(profiles, versioning.Manifest{SchemaVersion: 1, Versions: []versioning.Entry{}})
+	r := httptest.NewRecorder()
+	h.ServeHTTP(r, httptest.NewRequest(http.MethodGet, "/api/profiles/legacy", nil))
+	if r.Code != http.StatusOK || !strings.Contains(r.Body.String(), "Old") {
+		t.Fatalf("legacy read failed: status=%d body=%s", r.Code, r.Body.String())
+	}
+}
+
 func TestVersionManifestEndpoints(t *testing.T) {
 	h := testHandler(t)
 	r := httptest.NewRecorder()
