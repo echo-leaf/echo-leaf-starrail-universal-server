@@ -41,7 +41,9 @@ func TestNewRejectsInvalidEnvironmentNames(t *testing.T) {
 
 func TestNewRejectsNonExecutableFile(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "not-executable")
-	if err := os.WriteFile(path, []byte("placeholder"), 0o600); err != nil { t.Fatal(err) }
+	if err := os.WriteFile(path, []byte("placeholder"), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := New(Config{Executable: path}); err == nil {
 		t.Fatal("expected non-executable file to be rejected")
 	}
@@ -103,7 +105,9 @@ func TestConfiguredEnvironmentOverridesParent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := manager.Start(); err != nil { t.Fatal(err) }
+	if err := manager.Start(); err != nil {
+		t.Fatal(err)
+	}
 	deadline := time.Now().Add(2 * time.Second)
 	for time.Now().Before(deadline) {
 		if strings.Contains(manager.Snapshot().LogTail, "override=child") { break }
