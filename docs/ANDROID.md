@@ -42,13 +42,27 @@ The default data directory is data. Set SUS_DATA_DIR to choose another directory
 
 A Linux/glibc ARM64 executable built for Debian or Ubuntu inside PRoot is not automatically interchangeable with a native Termux executable. Build and test it inside that Linux userspace, and keep its files separate from the native Termux build.
 
-## 6. PRoot process-lifetime warning
+## 6. Optional Linux ARM64 binary for PRoot
+
+The Go CI workflow builds a separate `sus-linux-arm64` artifact for Linux ARM64 userspaces. To obtain it on a phone:
+
+1. Open the repository's **Actions** tab.
+2. Open the latest successful **Go CI** run.
+3. Download the `sus-linux-arm64` artifact and extract it inside the ARM64 PRoot distribution.
+4. Run:
+
+       chmod +x ./sus-linux-arm64
+       ./sus-linux-arm64
+
+This binary is for Linux ARM64 userspaces such as Debian/Ubuntu under PRoot. It is not the native Termux/Android executable. For native Termux, build locally using the steps above.
+
+## 7. PRoot process-lifetime warning
 
 PRoot is not a detached-service host. Keep the PRoot session open while the server process is needed, and stop it with its normal interrupt signal before leaving. Do not build a design that assumes a child process can detach and survive after the PRoot session closes. See the [official proot-distro limitations](https://github.com/termux/proot-distro#limitations).
 
 Native Termux is a separate target: it uses Android's userspace and app sandbox, not a standard glibc Linux distribution. See the [Termux execution environment notes](https://github.com/termux/termux-packages/wiki/Termux-execution-environment).
 
-## 7. What this test proves
+## 8. What this test proves
 
 Passing these steps proves only that the SUS development server runs on the tested Android runtime and that its local management API works. It does not prove:
 - an Android game client can connect;
