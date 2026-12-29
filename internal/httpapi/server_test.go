@@ -24,6 +24,28 @@ func testHandler(t *testing.T) http.Handler {
 	return New(profiles, manifest)
 }
 
+func TestRuntimeDiagnostics(t *testing.T) {
+	r := httptest.NewRecorder()
+	testHandler(t).ServeHTTP(r, httptest.NewRequest(http.MethodGet, "/api/runtime", nil))
+	if r.Code != http.StatusOK {
+		t.Fatalf("status=%d body=%s", r.Code, r.Body.String())
+	}
+	var info struct {
+		GOOS string `json:"goos"`
+		GOARCH string `json:"goarch"`
+		Class string `json:"class"`
+		Termux bool `json:"termux"`
+		PRootHint bool `json:"proot_hint"`
+		Limitations []string `json:"limitations"`
+	}
+	if err := json.Unmarshal(r.Body.Bytes(), &info); err != nil {
+		t.Fatal(err)
+	}
+	if info.GOOS == "" || info.GOARCH == "" || info.Class == "" {
+		t.Fatalf("runtime diagnostics missing target fields: %#v", info)
+	}
+}
+
 func TestHealth(t *testing.T) {
 	r := httptest.NewRecorder()
 	testHandler(t).ServeHTTP(r, httptest.NewRequest(http.MethodGet, "/health", nil))
