@@ -65,3 +65,20 @@ func TestPlayerProfileGetMigratesV1(t *testing.T) {
 type playerProfileTestView struct {
 	SchemaVersion int `json:"schema_version"`
 }
+
+func TestPlayerProfileMigrationCreatesBackup(t *testing.T) {
+	profiles, err := store.NewJSON(t.TempDir() + "/profiles.json")
+	if err != nil { t.Fatal(err) }
+	legacy := []byte(`{"schema_version":1,"id":"backup-check","level":3,"characters":[]}`)
+	if err := profiles.Put("player:backup-check", legacy); err != nil { t.Fatal(err) }
+	manifest := versioning.Manifest{SchemaVersion:1, Versions:[]versioning.Entry{}}
+	h := New(profiles, manifest)
+
+	r := httptest.NewRecorder()
+	h.ServeHTTP(r, httptest.NewRequest(http.MethodGet, "/api/player-profiles/backup-check", nil))
+	if r.Code != http.StatusOK { t.Fatalf("status=%d body=%s", r.Code, r.Body.String()) }
+
+	backup, ok, err := profiles.Get("player-backup:backup-check:schema-v1")
+	if err != nil || !ok { t.Fatalf("backup: ok=%v err=%v", ok, err) }
+	if string(backup) != string(legacy) { t.Fatalf("backup bytes changed: %s", backup) }
+}
