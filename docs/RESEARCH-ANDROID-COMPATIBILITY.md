@@ -75,9 +75,15 @@ A community repository, https://github.com/kostas214/LunarCore-on-Android, docum
 
 This finding changes task priority: test native Termux ARM64 first, not PRoot first. Use PRoot only as a fallback for a candidate whose dependencies require a conventional Linux userspace. Keep client-on-Android and server-on-Android as separate test records.
 
+## Official project policy boundary
+
+The published Honkai: Star Rail derivative-work guidance answers its private-server question explicitly: unless miHoYo separately gives written permission, it does not permit users to host or provide private servers, simulate/re-route the product through protocol or channel techniques, or modify/add game components. Reference: https://weibo.com/ttarticle/p/show?id=2309405188656628891698 (also mirrored by https://news.17173.com/content/04192024/103004417.shtml). This is the publisher's stated policy, not a legal opinion. SUS will therefore not implement, integrate, or provide instructions for an unauthorized HSR private server or client redirection. Work can continue on generic Android process hosting, user-owned test services, and independent turn-based simulations that do not impersonate or connect to the HSR client.
+
+The historical LunarCore-on-Android guide also downloads a 2024-era server build and game data and describes modified-client login. It is a useful demonstration of the Termux hosting technique, but it is not an appropriate implementation target for this project and is not evidence of 5.0 support.
+
 ## Revised product decision
 
-SUS will not attempt to recreate a complete game protocol from guesses or claim universal compatibility. The existing Go project is a mobile hosting/control plane and compatibility evidence framework, not a game gateway.
+SUS will not recreate, integrate, or operate an unauthorized Honkai: Star Rail private server. The existing Go project is retained as a generic Android hosting/control plane and compatibility-evidence framework for user-owned, independently authorized services; it is not a game gateway.
 
 The implementation direction is:
 1. Prove the native Termux ARM64 path on a real Android 14 device first; retain distinct Android-native and Linux/PRoot binaries for the Go host.
