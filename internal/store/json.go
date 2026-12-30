@@ -33,6 +33,9 @@ func NewJSON(path string) (*JSON, error) {
 		if err := json.Unmarshal(raw, &s.data); err != nil {
 			return nil, fmt.Errorf("decode profile store %q: %w (the original file was left untouched)", path, err)
 		}
+		if s.data == nil {
+			return nil, fmt.Errorf("decode profile store %q: expected a JSON object, got null (the original file was left untouched)", path)
+		}
 	}
 	return s, nil
 }
