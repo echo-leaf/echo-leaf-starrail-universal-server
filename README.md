@@ -16,7 +16,7 @@ SUS is an experimental Android hosting/control plane and compatibility evidence 
 - Structured JSON logs, request IDs, panic recovery, bounded JSON input, and graceful shutdown.
 - Process-supervisor core plus loopback-only engine management endpoints (status/start/stop/restart) protected by a bearer token of at least 32 characters; the operator supplies the external executable.
 - Independent loopback demo engine with a health endpoint for end-to-end Termux process-hosting tests.
-- Loopback-only bind guard; engine-control routes require a 32+ character bearer token.
+- Loopback-only bind guard; all profile and engine-control routes require a 32+ character bearer token.
 - GitHub Actions checks for Go 1.26 and 1.27, formatting, vet, tests, and separate Android/Linux ARM64 cross-build artifacts.
 
 ## Important platform distinction
@@ -34,6 +34,7 @@ Requires Go 1.26 or newer:
 
     go test ./...
     go vet ./...
+    export SUS_CONTROL_TOKEN="$(openssl rand -hex 32)"
     go run ./cmd/server
 
 The service listens on 127.0.0.1:8787 by default. This is a local management API, not a game gateway. Runtime diagnostics are available at `/api/runtime`.
@@ -42,14 +43,14 @@ Environment variables:
 - SUS_ADDR: listen address (default 127.0.0.1:8787; non-loopback addresses are rejected).
 - SUS_DATA_DIR: data directory (default data).
 - SUS_MANIFEST: version manifest path (default internal/versioning/manifest.json).
-- SUS_ENGINE_PATH: optional path to an external executable; if set, `SUS_CONTROL_TOKEN` is required.
+- SUS_ENGINE_PATH: optional path to an external executable.
 - SUS_ENGINE_ARGS_JSON: optional JSON string array of arguments (never passed through a shell).
 - SUS_ENGINE_DIR: optional working directory for the external process.
-- SUS_CONTROL_TOKEN: private random secret of at least 32 characters, sent as `Authorization: Bearer ...`; it is never returned by the API.
+- SUS_CONTROL_TOKEN: required private random secret of at least 32 characters for all profile and engine-control routes, sent as `Authorization: Bearer ...`; it is never returned by the API.
 
 See docs/ENGINE-CONTROL.md for authenticated local process-management endpoints and configuration, and docs/ANDROID.md for the demo-engine phone test.
 
-Engine management routes (when an engine is configured): `GET /api/engine/status`, `POST /api/engine/start`, `POST /api/engine/stop`, and `POST /api/engine/restart`. They are bearer-token protected. The engine executable is not included; verify its license and client compatibility separately.
+Profile routes (`/api/profiles/*`, `/api/player-profiles/*`) and engine management routes (`GET /api/engine/status`, `POST /api/engine/start`, `POST /api/engine/stop`, `POST /api/engine/restart`) are bearer-token protected. The server refuses to start if `SUS_CONTROL_TOKEN` is missing or shorter than 32 characters. The engine executable is not included; verify its license and client compatibility separately.
 
 ## Android / Termux
 

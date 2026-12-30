@@ -10,9 +10,9 @@ import (
 	"github.com/echo-leaf/echo-leaf-starrail-universal-server/internal/supervisor"
 )
 
-func (s *Server) authorizeEngine(w http.ResponseWriter, r *http.Request) bool {
+func (s *Server) authorizeControl(w http.ResponseWriter, r *http.Request) bool {
 	if s.controlToken == "" {
-		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "engine control is disabled: SUS_CONTROL_TOKEN is not configured"})
+		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "control API is disabled: SUS_CONTROL_TOKEN is not configured"})
 		return false
 	}
 	const prefix = "Bearer "
@@ -25,8 +25,17 @@ func (s *Server) authorizeEngine(w http.ResponseWriter, r *http.Request) bool {
 	return true
 }
 
+func (s *Server) requireControl(next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if !s.authorizeControl(w, r) {
+			return
+		}
+		next(w, r)
+	}
+}
+
 func (s *Server) engineStatus(w http.ResponseWriter, r *http.Request) {
-	if !s.authorizeEngine(w, r) {
+	if !s.authorizeControl(w, r) {
 		return
 	}
 	if s.engine == nil {
@@ -37,7 +46,7 @@ func (s *Server) engineStatus(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) engineStart(w http.ResponseWriter, r *http.Request) {
-	if !s.authorizeEngine(w, r) {
+	if !s.authorizeControl(w, r) {
 		return
 	}
 	if s.engine == nil {
@@ -56,7 +65,7 @@ func (s *Server) engineStart(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) engineStop(w http.ResponseWriter, r *http.Request) {
-	if !s.authorizeEngine(w, r) {
+	if !s.authorizeControl(w, r) {
 		return
 	}
 	if s.engine == nil {
@@ -71,7 +80,7 @@ func (s *Server) engineStop(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) engineRestart(w http.ResponseWriter, r *http.Request) {
-	if !s.authorizeEngine(w, r) {
+	if !s.authorizeControl(w, r) {
 		return
 	}
 	if s.engine == nil {

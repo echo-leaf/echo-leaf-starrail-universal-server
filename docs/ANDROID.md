@@ -22,6 +22,8 @@ If package configuration asks how to handle a modified configuration file, do no
 
     go test ./...
     go vet ./...
+    umask 077
+    export SUS_CONTROL_TOKEN="$(openssl rand -hex 32)"
     go run ./cmd/server
 
 Open these local endpoints in the phone browser:
@@ -36,7 +38,7 @@ The runtime endpoint reports the Go target and conservative Termux/PRoot hints. 
     go build -o sus ./cmd/server
     ./sus
 
-The default data directory is data. Set SUS_DATA_DIR to choose another directory. The default bind address is loopback only (127.0.0.1:8787).
+The default data directory is data. Set SUS_DATA_DIR to choose another directory. The default bind address is loopback only (127.0.0.1:8787). `SUS_CONTROL_TOKEN` must be set to a private random value of at least 32 characters before startup; the server refuses to start without it. Keep the token private and never paste its contents into chats.
 
 ## 5. CI Android ABI artifacts
 
@@ -85,7 +87,7 @@ Example in Termux (replace paths and token locally; do not paste your real token
     export SUS_CONTROL_TOKEN='replace-with-a-long-random-secret'
     ./sus
 
-The control API is loopback-only and requires an HTTP bearer token:
+The profile and control APIs are loopback-only and require an HTTP bearer token. The same token protects all `/api/profiles/*`, `/api/player-profiles/*`, `/api/admin/store/restore`, and `/api/engine/*` routes:
 
 - `GET /api/engine/status`
 - `POST /api/engine/start`

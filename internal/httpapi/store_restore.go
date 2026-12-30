@@ -7,7 +7,7 @@ import (
 )
 
 func (s *Server) restoreProfileStore(w http.ResponseWriter, r *http.Request) {
-	if !s.authorizeEngine(w, r) {
+	if !s.authorizeControl(w, r) {
 		return
 	}
 	body, ok := readJSONBody(w, r)

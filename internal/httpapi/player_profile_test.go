@@ -8,7 +8,6 @@ import (
 	"testing"
 
 	"github.com/echo-leaf/echo-leaf-starrail-universal-server/internal/store"
-	"github.com/echo-leaf/echo-leaf-starrail-universal-server/internal/versioning"
 )
 
 func playerPutRequest(path, body string) *http.Request {
@@ -78,8 +77,7 @@ func TestPlayerProfileGetMigratesV1(t *testing.T) {
 	if err := profiles.Put("player:old-save", legacy); err != nil {
 		t.Fatal(err)
 	}
-	manifest := versioning.Manifest{SchemaVersion: 1, Versions: []versioning.Entry{}}
-	h := New(profiles, manifest)
+	h := testHandlerWithProfiles(t, profiles)
 	r := httptest.NewRecorder()
 	h.ServeHTTP(r, httptest.NewRequest(http.MethodGet, "/api/player-profiles/old-save", nil))
 	if r.Code != http.StatusOK {
@@ -111,8 +109,7 @@ func TestPlayerProfileMigrationCreatesBackup(t *testing.T) {
 	if err := profiles.Put("player:backup-check", legacy); err != nil {
 		t.Fatal(err)
 	}
-	manifest := versioning.Manifest{SchemaVersion: 1, Versions: []versioning.Entry{}}
-	h := New(profiles, manifest)
+	h := testHandlerWithProfiles(t, profiles)
 	r := httptest.NewRecorder()
 	h.ServeHTTP(r, httptest.NewRequest(http.MethodGet, "/api/player-profiles/backup-check", nil))
 	if r.Code != http.StatusOK {
@@ -136,7 +133,7 @@ func TestPlayerBackupListAndRestore(t *testing.T) {
 	if err := profiles.Put("player:restore-me", legacy); err != nil {
 		t.Fatal(err)
 	}
-	h := New(profiles, versioning.Manifest{SchemaVersion: 1, Versions: []versioning.Entry{}})
+	h := testHandlerWithProfiles(t, profiles)
 	migrated := httptest.NewRecorder()
 	h.ServeHTTP(migrated, httptest.NewRequest(http.MethodGet, "/api/player-profiles/restore-me", nil))
 	if migrated.Code != http.StatusOK {

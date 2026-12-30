@@ -11,17 +11,28 @@ import (
 	"github.com/echo-leaf/echo-leaf-starrail-universal-server/internal/versioning"
 )
 
+const testControlToken = "test-control-token-for-profile-api"
+
 func testHandler(t *testing.T) http.Handler {
 	t.Helper()
 	profiles, err := store.NewJSON(t.TempDir() + "/profiles.json")
 	if err != nil {
 		t.Fatal(err)
 	}
+	return testHandlerWithProfiles(t, profiles)
+}
+
+func testHandlerWithProfiles(t *testing.T, profiles store.Profiles) http.Handler {
+	t.Helper()
 	manifest := versioning.Manifest{
 		SchemaVersion: 1,
 		Versions:      []versioning.Entry{{ID: "5.0", Status: "unsupported", Capabilities: []string{}}},
 	}
-	return New(profiles, manifest)
+	base := NewWithEngine(profiles, manifest, nil, testControlToken)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		r.Header.Set("Authorization", "Bearer "+testControlToken)
+		base.ServeHTTP(w, r)
+	})
 }
 
 func TestRuntimeDiagnostics(t *testing.T) {
@@ -120,7 +131,7 @@ func TestLegacyUnprefixedGenericProfileCanStillBeRead(t *testing.T) {
 	if err := profiles.Put("legacy", json.RawMessage(`{"id":"legacy","name":"Old"}`)); err != nil {
 		t.Fatal(err)
 	}
-	h := New(profiles, versioning.Manifest{SchemaVersion: 1, Versions: []versioning.Entry{}})
+	h := testHandlerWithProfiles(t, profiles)
 	r := httptest.NewRecorder()
 	h.ServeHTTP(r, httptest.NewRequest(http.MethodGet, "/api/profiles/legacy", nil))
 	if r.Code != http.StatusOK || !strings.Contains(r.Body.String(), "Old") {
@@ -137,6 +148,35 @@ func TestVersionManifestEndpoints(t *testing.T) {
 	}
 	if !strings.Contains(r.Body.String(), `"unsupported"`) {
 		t.Fatalf("unexpected body: %s", r.Body.String())
+	}
+}
+
+func TestProfileEndpointsRequireAuthorization(t *testing.T) {
+	profiles, err := store.NewJSON(t.TempDir() + "/profiles.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := NewWithEngine(profiles, versioning.Manifest{SchemaVersion: 1}, nil, testControlToken)
+	cases := []struct {
+		method string
+		path   string
+	}{
+		{http.MethodPost, "/api/profiles"},
+		{http.MethodGet, "/api/profiles/demo"},
+		{http.MethodPut, "/api/player-profiles/demo"},
+		{http.MethodGet, "/api/player-profiles/demo"},
+		{http.MethodGet, "/api/player-profiles/demo/backups"},
+		{http.MethodPost, "/api/player-profiles/demo/restore"},
+		{http.MethodPost, "/api/admin/store/restore"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.method+" "+tc.path, func(t *testing.T) {
+			r := httptest.NewRecorder()
+			h.ServeHTTP(r, httptest.NewRequest(tc.method, tc.path, nil))
+			if r.Code != http.StatusUnauthorized {
+				t.Fatalf("status=%d body=%s", r.Code, r.Body.String())
+			}
+		})
 	}
 }
 
