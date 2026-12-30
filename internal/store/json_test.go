@@ -154,3 +154,27 @@ func TestNewJSONRejectsNullStore(t *testing.T) {
 		t.Fatalf("store was modified: %q", got)
 	}
 }
+
+func TestJSONPutRefusesToBackUpNullStore(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "profiles.json")
+	s, err := NewJSON(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte("null"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Put("p1", json.RawMessage(`{"ok":true}`)); err == nil {
+		t.Fatal("expected null store to be rejected")
+	}
+	got, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != "null" {
+		t.Fatalf("invalid store was overwritten: %q", got)
+	}
+	if _, err := os.Stat(path + ".bak"); !os.IsNotExist(err) {
+		t.Fatalf("unexpected backup created from invalid store: err=%v", err)
+	}
+}
