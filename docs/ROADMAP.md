@@ -19,8 +19,8 @@ The roadmap is mobile-host-first and evidence-based. SUS is a hosting/control pl
 ## Stage 1 — Android runtime proof
 - [x] Add CI cross-builds for Android ARM64, ARMv7, x86_64 and x86 (buildability only).
 - [x] Build and run the Go server natively inside Termux on the user's ARM64 Android 14 device without root (device smoke test completed).
-- [ ] Verify `/api/runtime` reports the expected Android/ARM64 target on the user's device.
-- [ ] Verify health API, profile persistence, restart recovery, and clean shutdown on-device.
+- [x] Verify `/api/runtime` reports `android` / `arm64`, `android-native`, and Termux on the user's Android 14 device.
+- [x] Verify health API, profile persistence across a full SUS process restart, and clean shutdown on that device.
 - [ ] Separately test Linux ARM64 inside an ARM64 PRoot distribution.
 - [ ] Confirm the service stays attached to the active PRoot session and shuts down cleanly.
 - [ ] Document which binary belongs to which runtime; do not label Linux/glibc as native Android.
