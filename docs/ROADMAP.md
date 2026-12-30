@@ -13,7 +13,7 @@ The roadmap is mobile-host-first and evidence-based. SUS is a hosting/control pl
 - [x] Supported Go toolchain matrix (Go 1.26 and 1.27) and formatting enforcement.
 - [x] Sync the parent directory after atomic rename so the new profile file's directory entry is durably committed where the filesystem supports it.
 - [x] Preserve the previous known-good profile store as a durable `profiles.json.bak` snapshot before each update; reject corrupt stores without silently overwriting the original.
-- [ ] Add an explicit, audited restore flow and multi-generation backup rotation; the current backup is one generation and startup intentionally fails closed on corruption.
+- [ ] Complete validation of the explicit restore flow and multi-generation backup rotation; the restore implementation and regression tests are now on the branch, but CI and Android device verification are still pending. The current backup is one generation.
 - [x] Avoid generic-profile/player-profile storage key collisions with separate key namespaces and legacy reads.
 - [x] Strict schema decoding to prevent silent field loss.
 
@@ -53,7 +53,7 @@ The roadmap is mobile-host-first and evidence-based. SUS is a hosting/control pl
 
 ## Stage 4 — Engine integration
 - [x] Review public Android-hosting tutorial structure and record risks in RESEARCH-ANDROID-HOSTING.md.
-- [ ] Validate generic hosting end-to-end on native Termux ARM64 before attempting any Linux/PRoot fallback.
+- [x] Validate generic SUS + independent demo-engine hosting end-to-end on native Termux ARM64 before attempting any Linux/PRoot fallback (health, start/status/stop, lock-screen observation; demo engine only, not a game engine).
 - [x] Keep LunarCore-on-Android as a historical deployment-structure reference only; do not copy mutable nightly downloads, unpinned dependencies or destructive update behavior.
 - [ ] Test a legally usable engine on native Termux ARM64 only after profile validation and runtime preflight.
 - [ ] Run a separately licensed candidate in ARM64 PRoot only if native Termux dependencies prevent execution; do not merge third-party code/assets without license review.
