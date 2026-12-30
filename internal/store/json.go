@@ -85,52 +85,53 @@ func (s *JSON) Put(id string, value json.RawMessage) error {
 		if !json.Valid(previous) {
 			return errors.New("refusing to overwrite a corrupt profile store")
 		}
-		if err := writeAtomicFile(s.path+".bak", previous, ".profiles-backup-*.tmp"); err != nil {
+		if _, err := writeAtomicFile(s.path+".bak", previous, ".profiles-backup-*.tmp"); err != nil {
 			return fmt.Errorf("write profile backup: %w", err)
 		}
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
 
-	if err := writeAtomicFile(s.path, raw, ".profiles-*.tmp"); err != nil {
-		return err
+	committed, err := writeAtomicFile(s.path, raw, ".profiles-*.tmp")
+	if committed {
+		// The rename has committed the new file, so keep memory consistent
+		// even if syncing the parent directory reports an error.
+		s.data = next
 	}
-	// The rename has committed the new file, so keep memory consistent.
-	s.data = next
-	return nil
+	return err
 }
 
 // writeAtomicFile writes through a same-directory temporary file, syncs
 // its contents, atomically renames it, and syncs the parent directory.
-func writeAtomicFile(path string, raw []byte, pattern string) error {
+func writeAtomicFile(path string, raw []byte, pattern string) (bool, error) {
 	dirPath := filepath.Dir(path)
 	tmp, err := os.CreateTemp(dirPath, pattern)
 	if err != nil {
-		return err
+		return false, err
 	}
 	tmpPath := tmp.Name()
 	defer os.Remove(tmpPath)
 	if _, err := tmp.Write(raw); err != nil {
 		_ = tmp.Close()
-		return err
+		return false, err
 	}
 	if err := tmp.Sync(); err != nil {
 		_ = tmp.Close()
-		return err
+		return false, err
 	}
 	if err := tmp.Close(); err != nil {
-		return err
+		return false, err
 	}
 	if err := os.Rename(tmpPath, path); err != nil {
-		return err
+		return false, err
 	}
 	dir, err := os.Open(dirPath)
 	if err != nil {
-		return fmt.Errorf("open profile directory for sync: %w", err)
+		return true, fmt.Errorf("open profile directory for sync: %w", err)
 	}
 	defer dir.Close()
 	if err := dir.Sync(); err != nil {
-		return fmt.Errorf("sync profile directory: %w", err)
+		return true, fmt.Errorf("sync profile directory: %w", err)
 	}
-	return nil
+	return true, nil
 }
