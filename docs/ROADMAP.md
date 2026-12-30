@@ -45,7 +45,8 @@ The roadmap is mobile-host-first and evidence-based. SUS is a hosting/control pl
 - [ ] Create a minimal mock engine profile for CI lifecycle tests before integrating any third-party engine.
 
 ## Stage 3 — Adapter and compatibility harness
-- [ ] Adapter lifecycle: initialization, validation, shutdown, and health reporting.
+- [x] Add an opt-in lifecycle adapter contract and manager for validation, initialization, start, health checks, shutdown, state snapshots, and failure cleanup. This is a library-level foundation; runtime/API wiring and device integration remain pending.
+- [ ] Wire lifecycle manager into the host runtime and authenticated management API with explicit per-instance ownership.
 - [ ] Capability negotiation and exact client-build matching.
 - [ ] Versioned fixture format and deterministic compatibility tests.
 - [ ] Record client platform/build, adapter revision, runtime target, data snapshot fingerprint, and test date.
