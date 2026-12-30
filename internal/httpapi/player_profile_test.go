@@ -77,7 +77,6 @@ func TestPlayerProfileGetMigratesV1(t *testing.T) {
 	if err := profiles.Put("player:old-save", legacy); err != nil {
 		t.Fatal(err)
 	}
-	manifest := versioning.Manifest{SchemaVersion: 1, Versions: []versioning.Entry{}}
 	h := testHandlerWithProfiles(t, profiles)
 	r := httptest.NewRecorder()
 	h.ServeHTTP(r, httptest.NewRequest(http.MethodGet, "/api/player-profiles/old-save", nil))
@@ -110,7 +109,6 @@ func TestPlayerProfileMigrationCreatesBackup(t *testing.T) {
 	if err := profiles.Put("player:backup-check", legacy); err != nil {
 		t.Fatal(err)
 	}
-	manifest := versioning.Manifest{SchemaVersion: 1, Versions: []versioning.Entry{}}
 	h := testHandlerWithProfiles(t, profiles)
 	r := httptest.NewRecorder()
 	h.ServeHTTP(r, httptest.NewRequest(http.MethodGet, "/api/player-profiles/backup-check", nil))
