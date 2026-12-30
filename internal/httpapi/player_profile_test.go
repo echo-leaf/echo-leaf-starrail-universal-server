@@ -8,7 +8,6 @@ import (
 	"testing"
 
 	"github.com/echo-leaf/echo-leaf-starrail-universal-server/internal/store"
-	"github.com/echo-leaf/echo-leaf-starrail-universal-server/internal/versioning"
 )
 
 func playerPutRequest(path, body string) *http.Request {
