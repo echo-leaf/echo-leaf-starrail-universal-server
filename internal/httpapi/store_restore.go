@@ -1,0 +1,44 @@
+package httpapi
+
+import "net/http"
+
+type profileStoreRestorer interface {
+	RestoreLastKnownGood() (struct{ SnapshotCreated bool }, error)
+}
+
+func (s *Server) restoreProfileStore(w http.ResponseWriter, r *http.Request) {
+	if !s.authorizeEngine(w, r) {
+		return
+	}
+	body, ok := readJSONBody(w, r)
+	if !ok {
+		return
+	}
+	var request struct {
+		Confirm string `json:"confirm"`
+	}
+	if err := decodeStrictJSON(body, &request); err != nil || request.Confirm != "RESTORE_LAST_KNOWN_GOOD" {
+		writeJSON(w, http.StatusBadRequest, map[string]string{
+			"error": "explicit confirmation required: confirm must equal RESTORE_LAST_KNOWN_GOOD",
+		})
+		return
+	}
+	restorer, ok := s.profiles.(interface {
+		RestoreLastKnownGood() (storeRestoreResult, error)
+	})
+	if !ok {
+		writeJSON(w, http.StatusNotImplemented, map[string]string{"error": "profile store does not support recovery"})
+		return
+	}
+	result, err := restorer.RestoreLastKnownGood()
+	if err != nil {
+		writeJSON(w, http.StatusConflict, map[string]string{"error": "profile store restore failed: " + err.Error()})
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"restored": true,
+		"source": "profiles.json.bak",
+		"pre_restore_snapshot_created": result.SnapshotCreated,
+	})
+}
+
