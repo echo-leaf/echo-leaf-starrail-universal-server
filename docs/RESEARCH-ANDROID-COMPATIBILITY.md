@@ -75,6 +75,16 @@ A community repository, https://github.com/kostas214/LunarCore-on-Android, docum
 
 This finding changes task priority: test native Termux ARM64 first, not PRoot first. Use PRoot only as a fallback for a candidate whose dependencies require a conventional Linux userspace. Keep client-on-Android and server-on-Android as separate test records.
 
+## Version-specific public evidence checked on 2026-12-30
+
+A fresh review of public release metadata reinforces that a label such as "5.0" is not a sufficient compatibility key:
+
+- March7thHoney's public releases identify the beta target using exact client build strings `OSBETAWin4.8.51` and `CNBETAWin4.8.51`, while distinguishing the 4.8.0 production package and older beta packages. Its 1.4.3 notes say selected areas were checked on a real client while other fixes remained code-reviewed only; its 1.4.0 notes explicitly state that new 5.0 gameplay/story had not yet been verified on a real client. Source: https://github.com/Mar7thDev/March7thHoney/releases
+- The current March7thHoney README describes per-version protocol branches and generated protocol code from a checked-in schema, but its build artifacts are Windows/Linux targets; this is not proof of native Android execution. Source: https://github.com/Mar7thDev/March7thHoney
+- The public hsr-local repository is archived and documents profiles for exact older builds (4.7.51, 4.6.54 and 4.7.0), not a 5.0 client. Source: https://github.com/lcxs1/hsr-local
+
+These sources are used only to understand evidence discipline: exact build identity, a separately stated runtime target, and feature-by-feature real-client verification. They are not dependencies or implementation targets for SUS, and this repository will not reproduce their game-specific protocol or client-redirection behavior.
+
 ## Official project policy boundary
 
 The published Honkai: Star Rail derivative-work guidance answers its private-server question explicitly: unless miHoYo separately gives written permission, it does not permit users to host or provide private servers, simulate/re-route the product through protocol or channel techniques, or modify/add game components. Reference: https://weibo.com/ttarticle/p/show?id=2309405188656628891698 (also mirrored by https://news.17173.com/content/04192024/103004417.shtml). This is the publisher's stated policy, not a legal opinion. SUS will therefore not implement, integrate, or provide instructions for an unauthorized HSR private server or client redirection. Work can continue on generic Android process hosting, user-owned test services, and independent turn-based simulations that do not impersonate or connect to the HSR client.
