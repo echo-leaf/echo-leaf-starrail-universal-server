@@ -3,6 +3,7 @@ package store
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"sort"
@@ -96,6 +97,16 @@ func (s *JSON) Put(id string, value json.RawMessage) error {
 	if err := os.Rename(tmpPath, s.path); err != nil {
 		return err
 	}
+	// The rename is atomic, but syncing the parent directory is needed to
+	// make the directory entry durable across a sudden power loss or reboot.
 	s.data = next
+	dir, err := os.Open(filepath.Dir(s.path))
+	if err != nil {
+		return fmt.Errorf("open profile directory for sync: %w", err)
+	}
+	defer dir.Close()
+	if err := dir.Sync(); err != nil {
+		return fmt.Errorf("sync profile directory: %w", err)
+	}
 	return nil
 }
