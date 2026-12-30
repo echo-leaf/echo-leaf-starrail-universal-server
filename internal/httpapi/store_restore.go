@@ -36,8 +36,8 @@ func (s *Server) restoreProfileStore(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
-		"restored": true,
-		"source": "profiles.json.bak",
+		"restored":                     true,
+		"source":                       "profiles.json.bak",
 		"pre_restore_snapshot_created": result.SnapshotCreated,
 	})
 }
