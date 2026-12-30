@@ -101,8 +101,14 @@ func TestJSONPutKeepsPreviousGoodStoreAsBackup(t *testing.T) {
 	if err := json.Unmarshal(backup, &records); err != nil {
 		t.Fatalf("backup is not valid JSON: %v", err)
 	}
-	if string(records["p1"]) != `{"version":1}` {
-		t.Fatalf("backup does not contain previous version: %s", records["p1"])
+	var previous struct {
+		Version int `json:"version"`
+	}
+	if err := json.Unmarshal(records["p1"], &previous); err != nil {
+		t.Fatalf("decode previous version from backup: %v", err)
+	}
+	if previous.Version != 1 {
+		t.Fatalf("backup has version %d, want 1", previous.Version)
 	}
 }
 
