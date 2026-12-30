@@ -12,7 +12,8 @@ The roadmap is mobile-host-first and evidence-based. SUS is a hosting/control pl
 - [x] Conservative runtime diagnostics endpoint for Android/Linux/PRoot hints.
 - [x] Supported Go toolchain matrix (Go 1.26 and 1.27) and formatting enforcement.
 - [x] Sync the parent directory after atomic rename so the new profile file's directory entry is durably committed where the filesystem supports it.
-- [ ] Add corruption recovery and backup rotation; these are not implemented yet.
+- [x] Preserve the previous known-good profile store as a durable `profiles.json.bak` snapshot before each update; reject corrupt stores without silently overwriting the original.
+- [ ] Add an explicit, audited restore flow and multi-generation backup rotation; the current backup is one generation and startup intentionally fails closed on corruption.
 - [x] Avoid generic-profile/player-profile storage key collisions with separate key namespaces and legacy reads.
 - [x] Strict schema decoding to prevent silent field loss.
 
