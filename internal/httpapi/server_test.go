@@ -139,3 +139,52 @@ func TestVersionManifestEndpoints(t *testing.T) {
 		t.Fatalf("unexpected body: %s", r.Body.String())
 	}
 }
+
+func TestProfileStoreRestoreRequiresAuthorizationAndConfirmation(t *testing.T) {
+	path := t.TempDir() + "/profiles.json"
+	profiles, err := store.NewJSON(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := profiles.Put("p1", json.RawMessage(`{"version":1}`)); err != nil {
+		t.Fatal(err)
+	}
+	if err := profiles.Put("p1", json.RawMessage(`{"version":2}`)); err != nil {
+		t.Fatal(err)
+	}
+	manifest := versioning.Manifest{SchemaVersion: 1, Versions: []versioning.Entry{}}
+	h := NewWithEngine(profiles, manifest, nil, "test-control-token")
+
+	unauthorized := httptest.NewRecorder()
+	unauthorizedReq := httptest.NewRequest(http.MethodPost, "/api/admin/store/restore", strings.NewReader(`{"confirm":"RESTORE_LAST_KNOWN_GOOD"}`))
+	unauthorizedReq.Header.Set("Content-Type", "application/json")
+	h.ServeHTTP(unauthorized, unauthorizedReq)
+	if unauthorized.Code != http.StatusUnauthorized {
+		t.Fatalf("unauthorized restore status=%d body=%s", unauthorized.Code, unauthorized.Body.String())
+	}
+
+	unconfirmed := httptest.NewRecorder()
+	unconfirmedReq := httptest.NewRequest(http.MethodPost, "/api/admin/store/restore", strings.NewReader(`{"confirm":"yes"}`))
+	unconfirmedReq.Header.Set("Content-Type", "application/json")
+	unconfirmedReq.Header.Set("Authorization", "Bearer test-control-token")
+	h.ServeHTTP(unconfirmed, unconfirmedReq)
+	if unconfirmed.Code != http.StatusBadRequest {
+		t.Fatalf("unconfirmed restore status=%d body=%s", unconfirmed.Code, unconfirmed.Body.String())
+	}
+
+	restore := httptest.NewRecorder()
+	restoreReq := httptest.NewRequest(http.MethodPost, "/api/admin/store/restore", strings.NewReader(`{"confirm":"RESTORE_LAST_KNOWN_GOOD"}`))
+	restoreReq.Header.Set("Content-Type", "application/json")
+	restoreReq.Header.Set("Authorization", "Bearer test-control-token")
+	h.ServeHTTP(restore, restoreReq)
+	if restore.Code != http.StatusOK {
+		t.Fatalf("restore status=%d body=%s", restore.Code, restore.Body.String())
+	}
+	if !strings.Contains(restore.Body.String(), `"pre_restore_snapshot_created":true`) {
+		t.Fatalf("restore response missing safety snapshot: %s", restore.Body.String())
+	}
+	got, ok, err := profiles.Get("p1")
+	if err != nil || !ok || string(got) != `{"version":1}` {
+		t.Fatalf("restored profile=%s ok=%v err=%v", got, ok, err)
+	}
+}
