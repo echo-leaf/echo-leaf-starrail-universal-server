@@ -52,6 +52,7 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("GET /api/player-profiles/{id}", s.getPlayerProfile)
 	s.mux.HandleFunc("GET /api/player-profiles/{id}/backups", s.listPlayerBackups)
 	s.mux.HandleFunc("POST /api/player-profiles/{id}/restore", s.restorePlayerBackup)
+	s.mux.HandleFunc("POST /api/admin/store/restore", s.restoreProfileStore)
 }
 
 func (s *Server) runtime(w http.ResponseWriter, _ *http.Request) {
