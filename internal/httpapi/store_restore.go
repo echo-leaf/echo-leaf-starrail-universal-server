@@ -1,10 +1,10 @@
 package httpapi
 
-import "net/http"
+import (
+	"net/http"
 
-type profileStoreRestorer interface {
-	RestoreLastKnownGood() (struct{ SnapshotCreated bool }, error)
-}
+	"github.com/echo-leaf/echo-leaf-starrail-universal-server/internal/store"
+)
 
 func (s *Server) restoreProfileStore(w http.ResponseWriter, r *http.Request) {
 	if !s.authorizeEngine(w, r) {
@@ -24,7 +24,7 @@ func (s *Server) restoreProfileStore(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	restorer, ok := s.profiles.(interface {
-		RestoreLastKnownGood() (storeRestoreResult, error)
+		RestoreLastKnownGood() (store.RestoreResult, error)
 	})
 	if !ok {
 		writeJSON(w, http.StatusNotImplemented, map[string]string{"error": "profile store does not support recovery"})
@@ -41,4 +41,3 @@ func (s *Server) restoreProfileStore(w http.ResponseWriter, r *http.Request) {
 		"pre_restore_snapshot_created": result.SnapshotCreated,
 	})
 }
-
