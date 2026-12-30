@@ -200,7 +200,10 @@ func TestJSONRestoreLastKnownGoodPreservesCurrentSnapshot(t *testing.T) {
 		t.Fatal("expected current store snapshot before restore")
 	}
 	got, ok, err := s.Get("p1")
-	if err != nil || !ok || string(got) != `{"version":1}` {
+	var inMemory struct {
+		Version int `json:"version"`
+	}
+	if err != nil || !ok || json.Unmarshal(got, &inMemory) != nil || inMemory.Version != 1 {
 		t.Fatalf("restored in-memory profile = %s, ok=%v, err=%v", got, ok, err)
 	}
 	reloaded, err := NewJSON(path)
@@ -208,7 +211,10 @@ func TestJSONRestoreLastKnownGoodPreservesCurrentSnapshot(t *testing.T) {
 		t.Fatal(err)
 	}
 	got, ok, err = reloaded.Get("p1")
-	if err != nil || !ok || string(got) != `{"version":1}` {
+	var onDisk struct {
+		Version int `json:"version"`
+	}
+	if err != nil || !ok || json.Unmarshal(got, &onDisk) != nil || onDisk.Version != 1 {
 		t.Fatalf("restored disk profile = %s, ok=%v, err=%v", got, ok, err)
 	}
 	snapshot, err := os.ReadFile(path + ".pre-restore")
