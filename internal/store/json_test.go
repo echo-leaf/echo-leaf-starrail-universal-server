@@ -178,3 +178,85 @@ func TestJSONPutRefusesToBackUpNullStore(t *testing.T) {
 		t.Fatalf("unexpected backup created from invalid store: err=%v", err)
 	}
 }
+
+func TestJSONRestoreLastKnownGoodPreservesCurrentSnapshot(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "profiles.json")
+	s, err := NewJSON(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Put("p1", json.RawMessage(`{"version":1}`)); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Put("p1", json.RawMessage(`{"version":2}`)); err != nil {
+		t.Fatal(err)
+	}
+
+	result, err := s.RestoreLastKnownGood()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !result.SnapshotCreated {
+		t.Fatal("expected current store snapshot before restore")
+	}
+	got, ok, err := s.Get("p1")
+	if err != nil || !ok || string(got) != `{"version":1}` {
+		t.Fatalf("restored in-memory profile = %s, ok=%v, err=%v", got, ok, err)
+	}
+	reloaded, err := NewJSON(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, ok, err = reloaded.Get("p1")
+	if err != nil || !ok || string(got) != `{"version":1}` {
+		t.Fatalf("restored disk profile = %s, ok=%v, err=%v", got, ok, err)
+	}
+	snapshot, err := os.ReadFile(path + ".pre-restore")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var records map[string]json.RawMessage
+	if err := json.Unmarshal(snapshot, &records); err != nil {
+		t.Fatalf("pre-restore snapshot is invalid: %v", err)
+	}
+	var previous struct {
+		Version int `json:"version"`
+	}
+	if err := json.Unmarshal(records["p1"], &previous); err != nil || previous.Version != 2 {
+		t.Fatalf("pre-restore snapshot did not preserve current version: %#v err=%v", previous, err)
+	}
+}
+
+func TestJSONRestoreRejectsInvalidBackupWithoutChangingCurrentStore(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "profiles.json")
+	s, err := NewJSON(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Put("p1", json.RawMessage(`{"version":1}`)); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path+".bak", []byte("null"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.RestoreLastKnownGood(); err == nil {
+		t.Fatal("expected invalid backup to be rejected")
+	}
+	got, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var records map[string]json.RawMessage
+	if err := json.Unmarshal(got, &records); err != nil {
+		t.Fatal(err)
+	}
+	var current struct {
+		Version int `json:"version"`
+	}
+	if err := json.Unmarshal(records["p1"], &current); err != nil || current.Version != 1 {
+		t.Fatalf("current store changed after rejected restore: %#v err=%v", current, err)
+	}
+	if _, err := os.Stat(path + ".pre-restore"); !os.IsNotExist(err) {
+		t.Fatalf("unexpected pre-restore snapshot for rejected backup: %v", err)
+	}
+}
