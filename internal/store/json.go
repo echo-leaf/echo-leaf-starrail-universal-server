@@ -31,7 +31,7 @@ func NewJSON(path string) (*JSON, error) {
 	}
 	if err == nil && len(raw) > 0 {
 		if err := json.Unmarshal(raw, &s.data); err != nil {
-			return nil, err
+			return nil, fmt.Errorf("decode profile store %q: %w (the original file was left untouched)", path, err)
 		}
 	}
 	return s, nil
@@ -77,7 +77,34 @@ func (s *JSON) Put(id string, value json.RawMessage) error {
 	if err := os.MkdirAll(filepath.Dir(s.path), 0o700); err != nil {
 		return err
 	}
-	tmp, err := os.CreateTemp(filepath.Dir(s.path), ".profiles-*.tmp")
+
+	// Preserve the current known-good store before replacing it. The backup
+	// is deliberately one generation: recovery must be explicit, not silent.
+	previous, err := os.ReadFile(s.path)
+	if err == nil {
+		if !json.Valid(previous) {
+			return errors.New("refusing to overwrite a corrupt profile store")
+		}
+		if err := writeAtomicFile(s.path+".bak", previous, ".profiles-backup-*.tmp"); err != nil {
+			return fmt.Errorf("write profile backup: %w", err)
+		}
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+
+	if err := writeAtomicFile(s.path, raw, ".profiles-*.tmp"); err != nil {
+		return err
+	}
+	// The rename has committed the new file, so keep memory consistent.
+	s.data = next
+	return nil
+}
+
+// writeAtomicFile writes through a same-directory temporary file, syncs
+// its contents, atomically renames it, and syncs the parent directory.
+func writeAtomicFile(path string, raw []byte, pattern string) error {
+	dirPath := filepath.Dir(path)
+	tmp, err := os.CreateTemp(dirPath, pattern)
 	if err != nil {
 		return err
 	}
@@ -94,15 +121,10 @@ func (s *JSON) Put(id string, value json.RawMessage) error {
 	if err := tmp.Close(); err != nil {
 		return err
 	}
-	if err := os.Rename(tmpPath, s.path); err != nil {
+	if err := os.Rename(tmpPath, path); err != nil {
 		return err
 	}
-	// The rename has committed the new file, so keep memory consistent even
-	// if the subsequent directory sync reports an error.
-	s.data = next
-	// Syncing the parent directory makes the renamed directory entry durable
-	// across a sudden power loss or reboot.
-	dir, err := os.Open(filepath.Dir(s.path))
+	dir, err := os.Open(dirPath)
 	if err != nil {
 		return fmt.Errorf("open profile directory for sync: %w", err)
 	}
