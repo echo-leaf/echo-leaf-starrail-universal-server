@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sort"
 	"sync"
 	"time"
 )
@@ -36,6 +37,7 @@ const (
 
 var ErrAdapterRunning = errors.New("adapter is already running")
 var ErrAdapterNotRunning = errors.New("adapter is not running")
+var ErrAdapterNeedsStop = errors.New("adapter resources must be shut down before restart")
 
 type Snapshot struct {
 	Version string    `json:"version"`
@@ -52,6 +54,7 @@ type lifecycleEntry struct {
 	state State
 	updatedAt time.Time
 	lastError string
+	initialized bool
 }
 
 // LifecycleManager serializes lifecycle operations per adapter version.
@@ -105,8 +108,11 @@ func (m *LifecycleManager) Start(ctx context.Context, version string) error {
 	}
 	entry.opMu.Lock()
 	defer entry.opMu.Unlock()
-	if entry.state == StateRunning {
+	if entry.state == StateRunning || entry.state == StateUnhealthy {
 		return ErrAdapterRunning
+	}
+	if entry.initialized {
+		return ErrAdapterNeedsStop
 	}
 	m.setState(entry, StateValidating, "")
 	if err := entry.adapter.Validate(ctx); err != nil {
@@ -114,19 +120,23 @@ func (m *LifecycleManager) Start(ctx context.Context, version string) error {
 		return fmt.Errorf("validate adapter %q: %w", version, err)
 	}
 	m.setState(entry, StateInitializing, "")
+	entry.initialized = true // Initialize may allocate resources before returning an error.
 	if err := entry.adapter.Initialize(ctx); err != nil {
 		cleanupErr := entry.adapter.Shutdown(ctx)
+		entry.initialized = cleanupErr != nil
 		m.setState(entry, StateFailed, joinErrors(err, cleanupErr).Error())
 		return fmt.Errorf("initialize adapter %q: %w", version, joinErrors(err, cleanupErr))
 	}
 	m.setState(entry, StateStarting, "")
 	if err := entry.adapter.Start(ctx); err != nil {
 		cleanupErr := entry.adapter.Shutdown(ctx)
+		entry.initialized = cleanupErr != nil
 		m.setState(entry, StateFailed, joinErrors(err, cleanupErr).Error())
 		return fmt.Errorf("start adapter %q: %w", version, joinErrors(err, cleanupErr))
 	}
 	if err := entry.adapter.Health(ctx); err != nil {
 		cleanupErr := entry.adapter.Shutdown(ctx)
+		entry.initialized = cleanupErr != nil
 		m.setState(entry, StateFailed, joinErrors(err, cleanupErr).Error())
 		return fmt.Errorf("adapter %q failed its startup health check: %w", version, joinErrors(err, cleanupErr))
 	}
@@ -158,7 +168,8 @@ func (m *LifecycleManager) Stop(ctx context.Context, version string) error {
 	}
 	entry.opMu.Lock()
 	defer entry.opMu.Unlock()
-	if entry.state == StateRegistered || entry.state == StateStopped {
+	if !entry.initialized {
+		m.setState(entry, StateStopped, "")
 		return nil
 	}
 	m.setState(entry, StateStopping, "")
@@ -166,6 +177,7 @@ func (m *LifecycleManager) Stop(ctx context.Context, version string) error {
 		m.setState(entry, StateFailed, err.Error())
 		return fmt.Errorf("shutdown adapter %q: %w", version, err)
 	}
+	entry.initialized = false
 	m.setState(entry, StateStopped, "")
 	return nil
 }
