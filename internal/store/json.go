@@ -105,6 +105,56 @@ func (s *JSON) Put(id string, value json.RawMessage) error {
 	return err
 }
 
+// RestoreResult describes the durable safety snapshot made before a restore.
+type RestoreResult struct {
+	SnapshotCreated bool
+}
+
+// RestoreLastKnownGood explicitly restores profiles.json.bak. It first preserves
+// the current file byte-for-byte as profiles.json.pre-restore, even if the
+// current file is corrupt, then atomically installs the validated backup.
+func (s *JSON) RestoreLastKnownGood() (RestoreResult, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	var result RestoreResult
+	backup, err := os.ReadFile(s.path + ".bak")
+	if err != nil {
+		return result, fmt.Errorf("read last-known-good profile backup: %w", err)
+	}
+	var restored map[string]json.RawMessage
+	if err := json.Unmarshal(backup, &restored); err != nil || restored == nil {
+		return result, errors.New("refusing to restore an invalid profile backup")
+	}
+	for id, value := range restored {
+		if id == "" || !json.Valid(value) {
+			return result, errors.New("refusing to restore a profile backup with an invalid record")
+		}
+	}
+	if err := os.MkdirAll(filepath.Dir(s.path), 0o700); err != nil {
+		return result, err
+	}
+
+	current, err := os.ReadFile(s.path)
+	if err == nil {
+		if _, err := writeAtomicFile(s.path+".pre-restore", current, ".profiles-pre-restore-*.tmp"); err != nil {
+			return result, fmt.Errorf("preserve current profile store before restore: %w", err)
+		}
+		result.SnapshotCreated = true
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return result, fmt.Errorf("read current profile store before restore: %w", err)
+	}
+
+	committed, err := writeAtomicFile(s.path, backup, ".profiles-restore-*.tmp")
+	if committed {
+		s.data = restored
+	}
+	if err != nil {
+		return result, fmt.Errorf("install last-known-good profile backup: %w", err)
+	}
+	return result, nil
+}
+
 // writeAtomicFile writes through a same-directory temporary file, syncs
 // its contents, atomically renames it, and syncs the parent directory.
 func writeAtomicFile(path string, raw []byte, pattern string) (bool, error) {
