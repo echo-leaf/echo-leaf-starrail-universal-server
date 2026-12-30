@@ -3,6 +3,7 @@ package store
 import (
 	"encoding/json"
 	"path/filepath"
+	"os"
 	"testing"
 )
 
@@ -77,5 +78,56 @@ func TestJSONWriteLeavesNoTemporaryFiles(t *testing.T) {
 	}
 	if len(matches) != 0 {
 		t.Fatalf("temporary files left behind: %#v", matches)
+	}
+}
+
+func TestJSONPutKeepsPreviousGoodStoreAsBackup(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "profiles.json")
+	s, err := NewJSON(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Put("p1", json.RawMessage(`{"version":1}`)); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Put("p1", json.RawMessage(`{"version":2}`)); err != nil {
+		t.Fatal(err)
+	}
+	backup, err := os.ReadFile(path + ".bak")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var records map[string]json.RawMessage
+	if err := json.Unmarshal(backup, &records); err != nil {
+		t.Fatalf("backup is not valid JSON: %v", err)
+	}
+	if string(records["p1"]) != `{"version":1}` {
+		t.Fatalf("backup does not contain previous version: %s", records["p1"])
+	}
+}
+
+func TestNewJSONFailsClosedOnCorruptStoreAndPreservesBackup(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "profiles.json")
+	corrupt := []byte(`{"broken":`)
+	backup := []byte(`{"p1":{"version":1}}`)
+	if err := os.WriteFile(path, corrupt, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path+".bak", backup, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := NewJSON(path); err == nil {
+		t.Fatal("expected corrupt store to be rejected")
+	}
+	gotMain, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	gotBackup, err := os.ReadFile(path + ".bak")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(gotMain) != string(corrupt) || string(gotBackup) != string(backup) {
+		t.Fatalf("store files changed during failed load: main=%q backup=%q", gotMain, gotBackup)
 	}
 }
