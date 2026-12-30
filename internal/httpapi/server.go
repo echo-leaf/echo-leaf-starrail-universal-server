@@ -46,12 +46,12 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("POST /api/engine/start", s.engineStart)
 	s.mux.HandleFunc("POST /api/engine/stop", s.engineStop)
 	s.mux.HandleFunc("POST /api/engine/restart", s.engineRestart)
-	s.mux.HandleFunc("POST /api/profiles", s.createProfile)
-	s.mux.HandleFunc("GET /api/profiles/{id}", s.getProfile)
-	s.mux.HandleFunc("PUT /api/player-profiles/{id}", s.putPlayerProfile)
-	s.mux.HandleFunc("GET /api/player-profiles/{id}", s.getPlayerProfile)
-	s.mux.HandleFunc("GET /api/player-profiles/{id}/backups", s.listPlayerBackups)
-	s.mux.HandleFunc("POST /api/player-profiles/{id}/restore", s.restorePlayerBackup)
+	s.mux.HandleFunc("POST /api/profiles", s.requireControl(s.createProfile))
+	s.mux.HandleFunc("GET /api/profiles/{id}", s.requireControl(s.getProfile))
+	s.mux.HandleFunc("PUT /api/player-profiles/{id}", s.requireControl(s.putPlayerProfile))
+	s.mux.HandleFunc("GET /api/player-profiles/{id}", s.requireControl(s.getPlayerProfile))
+	s.mux.HandleFunc("GET /api/player-profiles/{id}/backups", s.requireControl(s.listPlayerBackups))
+	s.mux.HandleFunc("POST /api/player-profiles/{id}/restore", s.requireControl(s.restorePlayerBackup))
 	s.mux.HandleFunc("POST /api/admin/store/restore", s.restoreProfileStore)
 }
 
