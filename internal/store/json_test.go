@@ -137,3 +137,20 @@ func TestNewJSONFailsClosedOnCorruptStoreAndPreservesBackup(t *testing.T) {
 		t.Fatalf("store files changed during failed load: main=%q backup=%q", gotMain, gotBackup)
 	}
 }
+
+func TestNewJSONRejectsNullStore(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "profiles.json")
+	if err := os.WriteFile(path, []byte("null"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := NewJSON(path); err == nil {
+		t.Fatal("expected null store to be rejected")
+	}
+	got, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != "null" {
+		t.Fatalf("store was modified: %q", got)
+	}
+}
