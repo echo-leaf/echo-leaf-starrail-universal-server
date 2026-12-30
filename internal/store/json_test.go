@@ -2,8 +2,8 @@ package store
 
 import (
 	"encoding/json"
-	"path/filepath"
 	"os"
+	"path/filepath"
 	"testing"
 )
 
