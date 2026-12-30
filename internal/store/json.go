@@ -85,8 +85,9 @@ func (s *JSON) Put(id string, value json.RawMessage) error {
 	// is deliberately one generation: recovery must be explicit, not silent.
 	previous, err := os.ReadFile(s.path)
 	if err == nil {
-		if !json.Valid(previous) {
-			return errors.New("refusing to overwrite a corrupt profile store")
+		var previousRecords map[string]json.RawMessage
+		if err := json.Unmarshal(previous, &previousRecords); err != nil || previousRecords == nil {
+			return errors.New("refusing to overwrite an invalid profile store")
 		}
 		if _, err := writeAtomicFile(s.path+".bak", previous, ".profiles-backup-*.tmp"); err != nil {
 			return fmt.Errorf("write profile backup: %w", err)
