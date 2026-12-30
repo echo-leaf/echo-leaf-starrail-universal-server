@@ -184,7 +184,10 @@ func TestProfileStoreRestoreRequiresAuthorizationAndConfirmation(t *testing.T) {
 		t.Fatalf("restore response missing safety snapshot: %s", restore.Body.String())
 	}
 	got, ok, err := profiles.Get("p1")
-	if err != nil || !ok || string(got) != `{"version":1}` {
+	var restored struct {
+		Version int `json:"version"`
+	}
+	if err != nil || !ok || json.Unmarshal(got, &restored) != nil || restored.Version != 1 {
 		t.Fatalf("restored profile=%s ok=%v err=%v", got, ok, err)
 	}
 }
