@@ -13,7 +13,7 @@ The roadmap is mobile-host-first and evidence-based. SUS is a hosting/control pl
 - [x] Supported Go toolchain matrix (Go 1.26 and 1.27) and formatting enforcement.
 - [x] Sync the parent directory after atomic rename so the new profile file's directory entry is durably committed where the filesystem supports it.
 - [x] Preserve the previous known-good profile store as a durable `profiles.json.bak` snapshot before each update; reject corrupt stores without silently overwriting the original.
-- [ ] Complete validation of the explicit restore flow and multi-generation backup rotation; the restore implementation and regression tests are now on the branch, but CI and Android device verification are still pending. The current backup is one generation.
+- [x] Implement and CI-validate the explicit restore flow and regression tests. GitHub Actions run `52683139600` passed both Go 1.26/1.27 test jobs and all Android ABI/Linux ARM64 build jobs on 2026-12-30. Android-device restore-endpoint verification is still pending; the current backup is one generation. Multi-generation backup rotation remains future work.
 - [x] Avoid generic-profile/player-profile storage key collisions with separate key namespaces and legacy reads.
 - [x] Strict schema decoding to prevent silent field loss.
 
