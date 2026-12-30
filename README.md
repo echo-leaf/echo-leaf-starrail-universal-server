@@ -61,6 +61,7 @@ The roadmap prioritizes Android runtime proof, an adapter lifecycle, exact clien
 
 - Architecture and project direction: docs/ARCHITECTURE.md
 - Public project research and revised scope: docs/RESEARCH-ANDROID-COMPATIBILITY.md
+- Open-source reuse candidates and integration assessment: docs/REUSE-CANDIDATES.md
 - Roadmap: docs/ROADMAP.md
 - Compatibility policy: docs/COMPATIBILITY.md
 
