@@ -88,4 +88,3 @@ func (s *Server) engineRestart(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, http.StatusAccepted, s.engine.Snapshot())
 }
-

@@ -99,8 +99,8 @@ func TestConfiguredEnvironmentOverridesParent(t *testing.T) {
 	t.Setenv("SUS_SUPERVISOR_OVERRIDE", "parent")
 	manager, err := New(Config{
 		Executable: path,
-		Args: []string{"-test.run=TestSupervisorHelperProcess"},
-		Env: []string{"SUS_SUPERVISOR_HELPER=1", "SUS_SUPERVISOR_OVERRIDE=child"},
+		Args:       []string{"-test.run=TestSupervisorHelperProcess"},
+		Env:        []string{"SUS_SUPERVISOR_HELPER=1", "SUS_SUPERVISOR_OVERRIDE=child"},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -110,7 +110,9 @@ func TestConfiguredEnvironmentOverridesParent(t *testing.T) {
 	}
 	deadline := time.Now().Add(2 * time.Second)
 	for time.Now().Before(deadline) {
-		if strings.Contains(manager.Snapshot().LogTail, "override=child") { break }
+		if strings.Contains(manager.Snapshot().LogTail, "override=child") {
+			break
+		}
 		time.Sleep(10 * time.Millisecond)
 	}
 	if !strings.Contains(manager.Snapshot().LogTail, "override=child") {

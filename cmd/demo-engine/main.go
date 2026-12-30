@@ -34,7 +34,7 @@ func handler() http.Handler {
 		writeJSON(w, http.StatusOK, map[string]string{
 			"service": "SUS generic demo engine",
 			"purpose": "process-hosting smoke test; not a game server",
-			"health": "/health",
+			"health":  "/health",
 		})
 	})
 	return mux
@@ -59,7 +59,7 @@ func main() {
 	server := &http.Server{
 		Addr: addr, Handler: handler(),
 		ReadHeaderTimeout: 5 * time.Second,
-		IdleTimeout: 30 * time.Second,
+		IdleTimeout:       30 * time.Second,
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
