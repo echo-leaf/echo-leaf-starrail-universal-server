@@ -26,7 +26,7 @@ func (a *lifecycleTestAdapter) record(call string) {
 func (a *lifecycleTestAdapter) shouldFail(stage string) bool {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	return a.fail == stage
+	return a.fail == stage || (a.fail == "start+shutdown" && (stage == "start" || stage == "shutdown"))
 }
 
 func (a *lifecycleTestAdapter) setFail(stage string) {
@@ -89,7 +89,7 @@ func (a *lifecycleTestAdapter) Shutdown(ctx context.Context) error {
 	a.record("shutdown")
 	a.mu.Lock()
 	a.shutdownContextErr = ctx.Err()
-	fail := a.fail == "shutdown"
+	fail := a.fail == "shutdown" || a.fail == "start+shutdown"
 	a.mu.Unlock()
 	if fail {
 		return errors.New("shutdown failed")
@@ -220,13 +220,11 @@ func TestLifecycleManagerCleanupIgnoresCanceledStartupContext(t *testing.T) {
 }
 
 func TestLifecycleManagerRetriesCleanupAfterShutdownFailure(t *testing.T) {
-	a := newLifecycleFixture("start")
-	a.setFail("start")
+	a := newLifecycleFixture("start+shutdown")
 	m := NewLifecycleManager()
 	registerLifecycleFixture(t, m, a)
 
 	// Make both startup and its cleanup fail, leaving resources requiring Stop.
-	a.setFail("shutdown")
 	if err := m.Start(context.Background(), a.version); err == nil {
 		t.Fatal("expected startup and cleanup error")
 	}
