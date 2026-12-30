@@ -97,9 +97,11 @@ func (s *JSON) Put(id string, value json.RawMessage) error {
 	if err := os.Rename(tmpPath, s.path); err != nil {
 		return err
 	}
-	// The rename is atomic, but syncing the parent directory is needed to
-	// make the directory entry durable across a sudden power loss or reboot.
+	// The rename has committed the new file, so keep memory consistent even
+	// if the subsequent directory sync reports an error.
 	s.data = next
+	// Syncing the parent directory makes the renamed directory entry durable
+	// across a sudden power loss or reboot.
 	dir, err := os.Open(filepath.Dir(s.path))
 	if err != nil {
 		return fmt.Errorf("open profile directory for sync: %w", err)
