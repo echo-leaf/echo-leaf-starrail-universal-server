@@ -55,6 +55,7 @@ The roadmap is mobile-host-first and evidence-based. SUS is a hosting/control pl
 - [x] Review public Android-hosting tutorial structure and record risks in RESEARCH-ANDROID-HOSTING.md.
 - [x] Validate generic SUS + independent demo-engine hosting end-to-end on native Termux ARM64 before attempting any Linux/PRoot fallback (health, start/status/stop, lock-screen observation; demo engine only, not a game engine).
 - [x] Keep LunarCore-on-Android as a historical deployment-structure reference only; do not copy mutable nightly downloads, unpinned dependencies or destructive update behavior.
+- [x] Review reusable open-source backends and server panels (GameAP, Nakama, Colyseus, March7thHoney, hsr-local and Himeko-Nova-SR); document license, platform and integration limits in docs/REUSE-CANDIDATES.md. No third-party code copied.
 - [ ] Test a legally usable engine on native Termux ARM64 only after profile validation and runtime preflight.
 - [ ] Run a separately licensed candidate in ARM64 PRoot only if native Termux dependencies prevent execution; do not merge third-party code/assets without license review.
 - [ ] Verify Android-client connectivity separately from Android server hosting.
