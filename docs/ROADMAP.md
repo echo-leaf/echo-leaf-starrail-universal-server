@@ -11,13 +11,14 @@ The roadmap is mobile-host-first and evidence-based. SUS is a hosting/control pl
 - [x] Loopback-only bind guard.
 - [x] Conservative runtime diagnostics endpoint for Android/Linux/PRoot hints.
 - [x] Supported Go toolchain matrix (Go 1.26 and 1.27) and formatting enforcement.
-- [ ] Complete storage durability: directory fsync after rename, corruption recovery, and backup rotation. Current JSON writes use a unique same-directory temporary file, fsync its contents, then atomically rename it.
+- [x] Sync the parent directory after atomic rename so the new profile file's directory entry is durably committed where the filesystem supports it.
+- [ ] Add corruption recovery and backup rotation; these are not implemented yet.
 - [x] Avoid generic-profile/player-profile storage key collisions with separate key namespaces and legacy reads.
 - [x] Strict schema decoding to prevent silent field loss.
 
 ## Stage 1 — Android runtime proof
 - [x] Add CI cross-builds for Android ARM64, ARMv7, x86_64 and x86 (buildability only).
-- [ ] Build and run natively inside Termux on ARM64 Android 14 without root.
+- [x] Build and run the Go server natively inside Termux on the user's ARM64 Android 14 device without root (device smoke test completed).
 - [ ] Verify `/api/runtime` reports the expected Android/ARM64 target on the user's device.
 - [ ] Verify health API, profile persistence, restart recovery, and clean shutdown on-device.
 - [ ] Separately test Linux ARM64 inside an ARM64 PRoot distribution.
@@ -31,7 +32,7 @@ The roadmap is mobile-host-first and evidence-based. SUS is a hosting/control pl
 - [x] Wire supervisor to bearer-token-protected local status/start/stop/restart routes (requires a 32+ character secret; loopback bind remains enforced).
 - [ ] Add storage preflight, free-space checks, ABI detection, and actionable runtime diagnostics.
 - [ ] Integrate profile-driven readiness probes and startup timeouts; process-alive must not be confused with engine-ready.
-- [ ] Execute the documented demo-engine test on the user's Android 14 / Termux ARM64 device; CI compilation alone is insufficient.
+- [x] Execute the demo-engine start/status/health/stop test on the user's Android 14 / Termux ARM64 device; a separate lock-screen survival check also passed for the observed session.
 - [ ] Test foreground/background behavior and recovery on named Android versions and vendors.
 
 ## Stage 2.5 — Declarative engine profiles (new priority)
