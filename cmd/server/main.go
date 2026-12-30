@@ -44,13 +44,14 @@ func main() {
 		os.Exit(1)
 	}
 
-	var engine *supervisor.Manager
 	controlToken := os.Getenv("SUS_CONTROL_TOKEN")
+	if len(controlToken) < 32 {
+		logger.Error("SUS_CONTROL_TOKEN must contain at least 32 characters to enable protected profile and control APIs")
+		os.Exit(1)
+	}
+
+	var engine *supervisor.Manager
 	if enginePath := os.Getenv("SUS_ENGINE_PATH"); enginePath != "" {
-		if len(controlToken) < 32 {
-			logger.Error("SUS_CONTROL_TOKEN must contain at least 32 characters when an engine is configured")
-			os.Exit(1)
-		}
 		var args []string
 		if rawArgs := os.Getenv("SUS_ENGINE_ARGS_JSON"); rawArgs != "" {
 			if err := json.Unmarshal([]byte(rawArgs), &args); err != nil {
