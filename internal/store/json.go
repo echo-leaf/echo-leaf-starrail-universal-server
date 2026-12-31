@@ -101,7 +101,7 @@ func (s *JSON) Put(id string, value json.RawMessage) error {
 			return errors.New("refusing to overwrite an invalid profile store")
 		}
 		if _, err := writeAtomicFile(s.path+".bak", previous, ".profiles-backup-*.tmp"); err != nil {
-			return fmt.Errorf("write profile backup: %w", err)
+			return fmt.Errorf("write profile backup (main store was not changed): %v", err)
 		}
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return err
@@ -149,7 +149,7 @@ func (s *JSON) RestoreLastKnownGood() (RestoreResult, error) {
 	current, err := os.ReadFile(s.path)
 	if err == nil {
 		if _, err := writeAtomicFile(s.path+".pre-restore", current, ".profiles-pre-restore-*.tmp"); err != nil {
-			return result, fmt.Errorf("preserve current profile store before restore: %w", err)
+			return result, fmt.Errorf("preserve current profile store before restore (main store was not changed): %v", err)
 		}
 		result.SnapshotCreated = true
 	} else if !errors.Is(err, os.ErrNotExist) {
