@@ -2,7 +2,6 @@ package httpapi
 
 import (
 	"encoding/json"
-	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -136,10 +135,6 @@ func TestEngineProfileCreateReportsUncertainCommitAndCanBeQueried(t *testing.T) 
 	if create.Code != http.StatusServiceUnavailable {
 		t.Fatalf("create status=%d body=%s; want 503", create.Code, create.Body.String())
 	}
-	if !errors.Is(func() error { return store.ErrCommitUncertain }(), store.ErrCommitUncertain) {
-		t.Fatal("sentinel sanity check failed")
-	}
-
 	get := httptest.NewRecorder()
 	handler.ServeHTTP(get, instanceRequest(http.MethodGet, "/api/engine-profiles/uncertain-engine", "", true))
 	if get.Code != http.StatusOK || !strings.Contains(get.Body.String(), "uncertain-engine") {
