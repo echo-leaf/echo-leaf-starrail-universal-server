@@ -5,6 +5,7 @@ import (
 	"net/http"
 
 	"github.com/echo-leaf/echo-leaf-starrail-universal-server/internal/engineprofile"
+	"github.com/echo-leaf/echo-leaf-starrail-universal-server/internal/store"
 )
 
 func (s *Server) engineProfileRepositoryAvailable(w http.ResponseWriter) bool {
@@ -62,6 +63,8 @@ func (s *Server) createEngineProfile(w http.ResponseWriter, r *http.Request) {
 
 func writeEngineProfileError(w http.ResponseWriter, err error) {
 	switch {
+	case errors.Is(err, store.ErrCommitUncertain):
+		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "commit durability is uncertain; query this engine profile by ID before retrying"})
 	case errors.Is(err, engineprofile.ErrNotFound):
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": "engine profile not found"})
 	case errors.Is(err, engineprofile.ErrAlreadyExists):
