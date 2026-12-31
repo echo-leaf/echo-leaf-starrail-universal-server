@@ -164,6 +164,9 @@ func (m *Manager) Stop(id string) error {
 }
 
 func (m *Manager) Snapshot(id string) (supervisor.Snapshot, error) {
+	if _, err := m.instances.Get(id); err != nil {
+		return supervisor.Snapshot{}, fmt.Errorf("load instance: %w", err)
+	}
 	m.mu.Lock()
 	proc, exists := m.processes[id]
 	m.mu.Unlock()
