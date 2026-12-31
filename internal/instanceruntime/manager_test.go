@@ -458,7 +458,6 @@ func TestManagerCloseStopsOwnedProcessesAndRejectsNewStarts(t *testing.T) {
 	}
 }
 
-
 func TestStopCancelsStartupReadinessWithoutWaitingForTimeout(t *testing.T) {
 	readiness := engineprofile.Readiness{
 		Kind: "http", Address: "127.0.0.1:1", Path: "/ready", TimeoutSeconds: 30,
