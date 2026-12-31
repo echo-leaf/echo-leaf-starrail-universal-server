@@ -1,0 +1,171 @@
+package instanceruntime
+
+import (
+	"errors"
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"github.com/echo-leaf/echo-leaf-starrail-universal-server/internal/engineprofile"
+	"github.com/echo-leaf/echo-leaf-starrail-universal-server/internal/instance"
+	"github.com/echo-leaf/echo-leaf-starrail-universal-server/internal/store"
+	"github.com/echo-leaf/echo-leaf-starrail-universal-server/internal/supervisor"
+)
+
+type fakeProcess struct {
+	running bool
+	startErr error
+	stopErr error
+}
+
+func (p *fakeProcess) Start() error {
+	if p.startErr != nil {
+		return p.startErr
+	}
+	p.running = true
+	return nil
+}
+
+func (p *fakeProcess) Stop(time.Duration) error {
+	p.running = false
+	return p.stopErr
+}
+
+func (p *fakeProcess) Snapshot() supervisor.Snapshot {
+	return supervisor.Snapshot{Configured: true, Running: p.running, PID: 1234}
+}
+
+func setupRuntime(t *testing.T) (*Manager, *instance.Repository, *engineprofile.Repository, string) {
+	t.Helper()
+	data, err := store.NewJSON(filepath.Join(t.TempDir(), "store.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	instances, err := instance.NewRepository(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	profiles, err := engineprofile.NewRepository(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	root := t.TempDir()
+	profileRoot := filepath.Join(root, "demo-engine")
+	if err := os.MkdirAll(profileRoot, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	executable := filepath.Join(profileRoot, "engine")
+	if err := os.WriteFile(executable, []byte("placeholder"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	profile := engineprofile.Profile{
+		SchemaVersion: 1,
+		ID: "demo-engine",
+		Version: "1.0.0",
+		License: "MIT",
+		Runtime: engineprofile.Runtime{GOOS: []string{"android"}, GOARCH: []string{"arm64"}},
+		Artifact: engineprofile.Artifact{URL: "https://example.org/engine.tar.gz", Revision: "v1.0.0", SHA256: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},
+		Launch: engineprofile.Launch{Executable: "engine"},
+		Readiness: engineprofile.Readiness{Kind: "process", TimeoutSeconds: 10},
+		Stop: engineprofile.StopPolicy{TimeoutSeconds: 10},
+	}
+	if _, err := profiles.Create(profile); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := instances.Create("world-1", "World One", profile.ID); err != nil {
+		t.Fatal(err)
+	}
+	manager, err := New(instances, profiles, root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return manager, instances, profiles, root
+}
+
+func TestManagerStartsAndStopsIndependentInstanceProcess(t *testing.T) {
+	manager, instances, _, _ := setupRuntime(t)
+	fake := &fakeProcess{}
+	manager.newProcess = func(config supervisor.Config) (process, error) {
+		if config.Executable == "" || config.Dir == "" {
+			t.Fatal("expected resolved executable and working directory")
+		}
+		return fake, nil
+	}
+	if err := manager.Start("world-1"); err != nil {
+		t.Fatal(err)
+	}
+	record, err := instances.Get("world-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if record.Desired != instance.DesiredRunning || record.Observed != instance.StateRunning {
+		t.Fatalf("unexpected started record: %#v", record)
+	}
+	snapshot, err := manager.Snapshot("world-1")
+	if err != nil || !snapshot.Running {
+		t.Fatalf("snapshot=%#v err=%v", snapshot, err)
+	}
+	if err := manager.Start("world-1"); !errors.Is(err, ErrAlreadyManaged) {
+		t.Fatalf("second Start error=%v; want ErrAlreadyManaged", err)
+	}
+	if err := manager.Stop("world-1"); err != nil {
+		t.Fatal(err)
+	}
+	record, err = instances.Get("world-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if record.Desired != instance.DesiredStopped || record.Observed != instance.StateStopped {
+		t.Fatalf("unexpected stopped record: %#v", record)
+	}
+	if fake.running {
+		t.Fatal("process remains running after Stop")
+	}
+}
+
+func TestManagerRejectsExecutableSymlinkEscape(t *testing.T) {
+	manager, instances, _, root := setupRuntime(t)
+	profileRoot := filepath.Join(root, "demo-engine")
+	outside := filepath.Join(t.TempDir(), "outside-engine")
+	if err := os.WriteFile(outside, []byte("outside"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(filepath.Join(profileRoot, "engine")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outside, filepath.Join(profileRoot, "engine")); err != nil {
+		t.Skipf("symlink unavailable: %v", err)
+	}
+	manager.newProcess = func(supervisor.Config) (process, error) {
+		t.Fatal("must not create a process for an escaping symlink")
+		return nil, nil
+	}
+	if err := manager.Start("world-1"); !errors.Is(err, ErrUnsafePath) {
+		t.Fatalf("Start error=%v; want ErrUnsafePath", err)
+	}
+	record, err := instances.Get("world-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if record.Observed != instance.StateCrashed {
+		t.Fatalf("expected failed configuration state crashed, got %s", record.Observed)
+	}
+}
+
+func TestManagerStopWithoutLocalProcessDoesNotSignalRecoveredPID(t *testing.T) {
+	manager, instances, _, _ := setupRuntime(t)
+	if _, err := instances.SetObserved("world-1", instance.StateRecoveryRequired, "restart"); err != nil {
+		t.Fatal(err)
+	}
+	if err := manager.Stop("world-1"); err != nil {
+		t.Fatal(err)
+	}
+	record, err := instances.Get("world-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if record.Observed != instance.StateRecoveryRequired || record.Desired != instance.DesiredStopped {
+		t.Fatalf("unexpected recovery record after safe stop: %#v", record)
+	}
+}
