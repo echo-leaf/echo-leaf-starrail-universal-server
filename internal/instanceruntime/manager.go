@@ -2,8 +2,11 @@
 package instanceruntime
 
 import (
+	"context"
 	"errors"
 	"fmt"
+	"net"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
@@ -124,6 +127,18 @@ func (m *Manager) Start(id string) error {
 		return fmt.Errorf("start instance process: %w", err)
 	}
 	m.processes[id] = proc
+	if err := waitForReadiness(profile.Readiness, proc); err != nil {
+		observed := instance.StateUnhealthy
+		if !proc.Snapshot().Running {
+			observed = instance.StateCrashed
+		}
+		if _, stateErr := m.instances.SetObserved(id, observed, err.Error()); stateErr != nil {
+			go m.monitorExit(id, proc)
+			return fmt.Errorf("readiness failed (%v) and state update failed: %w", err, stateErr)
+		}
+		go m.monitorExit(id, proc)
+		return fmt.Errorf("instance did not become ready: %w", err)
+	}
 	if _, err := m.instances.SetObserved(id, instance.StateRunning, ""); err != nil {
 		_ = proc.Stop(5 * time.Second)
 		delete(m.processes, id)
@@ -186,6 +201,81 @@ func (m *Manager) Stop(id string) error {
 		return fmt.Errorf("stop instance process: %w", stopErr)
 	}
 	return nil
+}
+
+
+func waitForReadiness(readiness engineprofile.Readiness, proc process) error {
+	timeout := time.Duration(readiness.TimeoutSeconds) * time.Second
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
+	defer cancel()
+	ticker := time.NewTicker(250 * time.Millisecond)
+	defer ticker.Stop()
+	done := proc.Done()
+	var lastErr error
+
+	for {
+		if done != nil {
+			select {
+			case <-done:
+				return fmt.Errorf("process exited before readiness: %s", processExitReason(proc.Snapshot()))
+			default:
+			}
+		}
+		probeCtx, probeCancel := context.WithTimeout(ctx, 2*time.Second)
+		err := probeReadiness(probeCtx, readiness, proc)
+		probeCancel()
+		if err == nil {
+			return nil
+		}
+		lastErr = err
+
+		select {
+		case <-ctx.Done():
+			return fmt.Errorf("readiness probe timed out after %s: %w", timeout, lastErr)
+		case <-done:
+			return fmt.Errorf("process exited before readiness: %s", processExitReason(proc.Snapshot()))
+		case <-ticker.C:
+		}
+	}
+}
+
+func probeReadiness(ctx context.Context, readiness engineprofile.Readiness, proc process) error {
+	switch readiness.Kind {
+	case "process":
+		if !proc.Snapshot().Running {
+			return errors.New("managed process is not running")
+		}
+		return nil
+	case "tcp":
+		conn, err := (&net.Dialer{Timeout: 2 * time.Second}).DialContext(ctx, "tcp", readiness.Address)
+		if err != nil {
+			return err
+		}
+		return conn.Close()
+	case "http":
+		endpoint := "http://" + readiness.Address + readiness.Path
+		request, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
+		if err != nil {
+			return fmt.Errorf("create HTTP readiness request: %w", err)
+		}
+		client := &http.Client{
+			Timeout: 2 * time.Second,
+			CheckRedirect: func(*http.Request, []*http.Request) error {
+				return http.ErrUseLastResponse
+			},
+		}
+		response, err := client.Do(request)
+		if err != nil {
+			return err
+		}
+		defer response.Body.Close()
+		if response.StatusCode < http.StatusOK || response.StatusCode >= http.StatusMultipleChoices {
+			return fmt.Errorf("HTTP readiness returned status %d", response.StatusCode)
+		}
+		return nil
+	default:
+		return fmt.Errorf("unsupported readiness kind %q", readiness.Kind)
+	}
 }
 
 func (m *Manager) monitorExit(id string, proc process) {
