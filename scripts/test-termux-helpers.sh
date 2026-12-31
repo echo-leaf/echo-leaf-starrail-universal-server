@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+TMP="$(mktemp -d)"
+trap 'rm -rf "$TMP"' EXIT
+
+fail() {
+  echo "FAIL: $*" >&2
+  exit 1
+}
+
+HOME="$TMP/home"
+SUS_HOME="$HOME/sus"
+mkdir -p "$SUS_HOME"
+SUS_BIN="$SUS_HOME/sus-server"
+printf '#!/usr/bin/env sh\nexit 0\n' > "$SUS_BIN"
+chmod 700 "$SUS_BIN"
+
+# Both helpers must refuse to race an already-held lifecycle lock.
+mkdir "$SUS_HOME/.lifecycle.lock"
+if HOME="$HOME" SUS_HOME="$SUS_HOME" SUS_BIN="$SUS_BIN" bash "$ROOT/scripts/termux-start.sh" >"$TMP/start.out" 2>&1; then
+  fail "start helper accepted an existing lifecycle lock"
+fi
+grep -q "already in progress" "$TMP/start.out" || fail "start helper did not explain lock contention"
+if HOME="$HOME" SUS_HOME="$SUS_HOME" SUS_BIN="$SUS_BIN" bash "$ROOT/scripts/termux-stop.sh" >"$TMP/stop-lock.out" 2>&1; then
+  fail "stop helper accepted an existing lifecycle lock"
+fi
+grep -q "already in progress" "$TMP/stop-lock.out" || fail "stop helper did not explain lock contention"
+rmdir "$SUS_HOME/.lifecycle.lock"
+
+# A PID belonging to this test shell must never be signalled as SUS.
+printf '%s\n' "$$" > "$SUS_HOME/sus.pid"
+if HOME="$HOME" SUS_HOME="$SUS_HOME" SUS_BIN="$SUS_BIN" bash "$ROOT/scripts/termux-stop.sh" >"$TMP/stop-mismatch.out" 2>&1; then
+  fail "stop helper accepted a PID whose executable did not match SUS_BIN"
+fi
+grep -q "refusing to signal it" "$TMP/stop-mismatch.out" || fail "stop helper did not report PID identity mismatch"
+kill -0 "$$" 2>/dev/null || fail "test process was unexpectedly signalled"
+rm -f "$SUS_HOME/sus.pid"
+
+# A stale PID file is safe to clear without signalling any process.
+printf '99999999\n' > "$SUS_HOME/sus.pid"
+HOME="$HOME" SUS_HOME="$SUS_HOME" SUS_BIN="$SUS_BIN" bash "$ROOT/scripts/termux-stop.sh" >"$TMP/stop-stale.out" 2>&1
+[[ ! -e "$SUS_HOME/sus.pid" ]] || fail "stop helper did not remove stale PID file"
+grep -q "not running" "$TMP/stop-stale.out" || fail "stop helper did not report stale PID"
+
+echo "Termux helper lifecycle safety tests passed."
