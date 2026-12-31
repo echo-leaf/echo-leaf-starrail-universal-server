@@ -10,7 +10,7 @@ Set `SUS_ENGINE_ROOT` to an existing directory. Each installed engine profile mu
 $SUS_ENGINE_ROOT/<engine-profile-id>/
 ```
 
-The configured executable and optional working directory are resolved relative to that profile directory. The runtime resolves symlinks and rejects executable or working-directory paths that escape the installation root. Absolute executable paths are rejected by the instance runtime even though profile metadata can represent them.
+The configured executable and optional working directory are resolved relative to that profile directory. The runtime resolves symlinks and rejects executable or working-directory paths that escape the installation root. Absolute executable paths are rejected by the instance runtime even though profile metadata can represent them. Before launch, SUS verifies that the executable exists as a regular file and has at least one execute bit; missing execute permission produces an actionable diagnostic rather than a generic process-start failure.
 
 The engine must already be installed. This feature does not download artifacts, unpack archives, install dependencies, or run installer scripts. Profile artifact URL and digest remain metadata until a separately reviewed installer is implemented.
 
