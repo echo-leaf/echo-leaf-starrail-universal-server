@@ -1,0 +1,115 @@
+package httpapi
+
+import (
+	"errors"
+	"net/http"
+
+	"github.com/echo-leaf/echo-leaf-starrail-universal-server/internal/instance"
+)
+
+func (s *Server) instanceRepositoryAvailable(w http.ResponseWriter) bool {
+	if s.instances == nil {
+		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "instance repository is not configured"})
+		return false
+	}
+	return true
+}
+
+func (s *Server) listInstances(w http.ResponseWriter, r *http.Request) {
+	if !s.authorizeControl(w, r) {
+		return
+	}
+	if !s.instanceRepositoryAvailable(w) {
+		return
+	}
+	records, err := s.instances.List()
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "could not list instances"})
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"instances": records})
+}
+
+func (s *Server) getInstance(w http.ResponseWriter, r *http.Request) {
+	if !s.authorizeControl(w, r) {
+		return
+	}
+	if !s.instanceRepositoryAvailable(w) {
+		return
+	}
+	record, err := s.instances.Get(r.PathValue("id"))
+	if err != nil {
+		writeInstanceError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, record)
+}
+
+func (s *Server) createInstance(w http.ResponseWriter, r *http.Request) {
+	if !s.authorizeControl(w, r) {
+		return
+	}
+	if !s.instanceRepositoryAvailable(w) {
+		return
+	}
+	raw, ok := readJSONBody(w, r)
+	if !ok {
+		return
+	}
+	var request struct {
+		ID        string `json:"id"`
+		Name      string `json:"name"`
+		ProfileID string `json:"profile_id"`
+	}
+	if err := decodeStrictJSON(raw, &request); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "body must contain only id, name, and profile_id"})
+		return
+	}
+	record, err := s.instances.Create(request.ID, request.Name, request.ProfileID)
+	if err != nil {
+		writeInstanceError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, record)
+}
+
+func (s *Server) setInstanceDesired(w http.ResponseWriter, r *http.Request) {
+	if !s.authorizeControl(w, r) {
+		return
+	}
+	if !s.instanceRepositoryAvailable(w) {
+		return
+	}
+	raw, ok := readJSONBody(w, r)
+	if !ok {
+		return
+	}
+	var request struct {
+		Desired instance.DesiredState `json:"desired_state"`
+	}
+	if err := decodeStrictJSON(raw, &request); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "body must contain only desired_state"})
+		return
+	}
+	record, err := s.instances.SetDesired(r.PathValue("id"), request.Desired)
+	if err != nil {
+		writeInstanceError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, record)
+}
+
+func writeInstanceError(w http.ResponseWriter, err error) {
+	switch {
+	case errors.Is(err, instance.ErrNotFound):
+		writeJSON(w, http.StatusNotFound, map[string]string{"error": "instance not found"})
+	case errors.Is(err, instance.ErrAlreadyExists):
+		writeJSON(w, http.StatusConflict, map[string]string{"error": "instance already exists"})
+	case errors.Is(err, instance.ErrInvalidID),
+		errors.Is(err, instance.ErrInvalidArgument),
+		errors.Is(err, instance.ErrInvalidState):
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+	default:
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "instance operation failed"})
+	}
+}
