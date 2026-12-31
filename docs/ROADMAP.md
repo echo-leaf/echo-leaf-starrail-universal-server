@@ -24,6 +24,7 @@ The roadmap is mobile-host-first and evidence-based. SUS is a hosting/control pl
 - [x] Verify health API, profile persistence across a full SUS process restart, and clean shutdown on that device.
 - [ ] Separately test Linux ARM64 inside an ARM64 PRoot distribution.
 - [ ] Confirm the service stays attached to the active PRoot session and shuts down cleanly.
+- [x] Add native Termux start/stop helpers with local health verification, private token generation, optional wake-lock acquisition, and graceful SIGTERM shutdown; document Vivo/Android background settings in `docs/ANDROID-TERMUX-RUNBOOK.md`.
 - [ ] Document which binary belongs to which runtime; do not label Linux/glibc as native Android.
 
 ## Stage 2 — Mobile process hosting
