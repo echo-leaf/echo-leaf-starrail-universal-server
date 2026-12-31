@@ -227,6 +227,10 @@ func TestMissingInstanceAndNilReceiver(t *testing.T) {
 	if _, err := NewRepository(nil); !errors.Is(err, ErrInvalidArgument) {
 		t.Fatalf("NewRepository(nil) error = %v, want ErrInvalidArgument", err)
 	}
+	var nilStore *memoryProfiles
+	if _, err := NewRepository(nilStore); !errors.Is(err, ErrInvalidArgument) {
+		t.Fatalf("NewRepository(typed nil) error = %v, want ErrInvalidArgument", err)
+	}
 }
 
 type memoryProfiles struct {
