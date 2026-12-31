@@ -34,7 +34,7 @@ To use authenticated instance-management APIs, read the token locally in Termux 
 "$HOME/sus/termux-stop.sh"
 ```
 
-The stop helper verifies the PID against the configured SUS executable, sends SIGTERM, and waits up to 10 seconds for graceful shutdown. It deliberately does not send SIGKILL automatically. SUS then closes the instance processes it owns.
+The start and stop helpers share an atomic directory lock, preventing concurrent lifecycle commands from racing each other. They verify the process by comparing the first argument in `/proc/<pid>/cmdline` with the configured executable path; if process identity cannot be verified, they refuse to signal or start a duplicate. The stop helper sends SIGTERM and waits up to 10 seconds for graceful shutdown. It deliberately does not send SIGKILL automatically. SUS then closes the instance processes it owns. If a helper is force-killed while holding the lock, inspect that no SUS lifecycle operation is active before manually removing the stale `$HOME/sus/.lifecycle.lock` directory.
 
 ## 4. Android background settings
 
