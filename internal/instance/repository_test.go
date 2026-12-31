@@ -457,7 +457,6 @@ func TestMarkForRecoveryCanResumeAfterPartialWriteFailure(t *testing.T) {
 	}
 }
 
-
 type uncertainPutProfiles struct {
 	*memoryProfiles
 	uncertain bool
