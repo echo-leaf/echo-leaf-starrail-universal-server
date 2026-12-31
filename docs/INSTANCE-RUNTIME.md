@@ -22,7 +22,7 @@ All routes below require the SUS control Bearer token:
 - `POST /api/instances/{id}/stop`
 - `GET /api/instances/{id}/runtime`
 
-The runtime returns process-level status and bounded log output from the supervisor. A process being alive is not proof that the game server is ready to accept clients. At startup, the runtime waits for the profile's readiness probe before recording `running`:
+The runtime returns process-level status and bounded log output from the supervisor. A process being alive is not proof that the game server is ready to accept clients. At startup, the runtime waits for the profile's readiness probe before recording `running`. The readiness wait does not hold the manager lock: a concurrent stop or SUS shutdown cancels the probe context and stops the process immediately rather than waiting for the full startup timeout:
 
 - `process` confirms that the child process is alive.
 - `http` sends GET to `http://<address><path>` and accepts only 2xx responses.
