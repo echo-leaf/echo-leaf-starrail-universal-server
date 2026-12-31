@@ -28,7 +28,7 @@ The runtime returns process-level status and bounded log output from the supervi
 
 The manager only stops processes it started in the current SUS process. It never signals PIDs recovered from disk. After a SUS restart, records marked `recovery_required` must be explicitly started or stopped; no stale process is automatically attached.
 
-The current implementation updates observed state when start/stop operations complete. Unexpected process exit monitoring and readiness-driven healthy/unhealthy transitions are not yet implemented. The process registry is in memory and does not survive SUS restart.
+The current implementation updates observed state when start/stop operations complete. Unexpected process exits are monitored while the SUS process remains alive. If an instance still desires `running` but its child exits, SUS records `crashed` with the process error or exit code. An intentional stop is not classified as a crash. This monitor does not restart processes automatically. Readiness-driven healthy/unhealthy transitions are not yet implemented. The process registry is in memory and does not survive SUS restart.
 
 ## Android limitations
 
