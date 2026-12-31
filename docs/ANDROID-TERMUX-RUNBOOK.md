@@ -41,7 +41,7 @@ The stop helper verifies the PID against the configured SUS executable, sends SI
 - In Android app settings, set Termux battery usage to **Unrestricted** (wording varies by Android/vendor).
 - On Vivo/Funtouch OS, also enable the available background-running/auto-start permission for Termux if present.
 - Keep Termux notifications enabled.
-- For CPU-sleep resistance, install the matching Termux:API companion app and package, then use the launch helper; it calls `termux-wake-lock` when available. A wake lock does not prevent Android from force-stopping the app or guarantee survival after reboot.
+- For CPU-sleep resistance, install the matching Termux:API companion app from the same distribution source as Termux, then install its package with `pkg install termux-api`; the launch helper calls `termux-wake-lock` when available; it calls `termux-wake-lock` when available. A wake lock does not prevent Android from force-stopping the app or guarantee survival after reboot.
 - Do not use Android's Force stop while SUS is hosting instances. Use the stop helper first.
 
 ## 5. What this does not guarantee
