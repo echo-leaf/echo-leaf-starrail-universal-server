@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"runtime"
 	"syscall"
 	"time"
 
@@ -24,6 +25,7 @@ import (
 
 func main() {
 	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
+	logger.Info("runtime platform", "goos", runtime.GOOS, "goarch", runtime.GOARCH, "android_abi", androidABI(), "go_version", runtime.Version())
 	addr := env("SUS_ADDR", "127.0.0.1:8787")
 	if !isLoopbackAddress(addr) {
 		logger.Error("refusing non-loopback bind; remote access requires authentication and TLS", "address", addr)
@@ -33,7 +35,11 @@ func main() {
 	manifestPath := env("SUS_MANIFEST", "internal/versioning/manifest.json")
 
 	if err := os.MkdirAll(dataDir, 0o700); err != nil {
-		logger.Error("create data directory", "error", err)
+		logger.Error("create data directory", "path", dataDir, "error", err)
+		os.Exit(1)
+	}
+	if err := checkWritableDirectory(dataDir); err != nil {
+		logger.Error("data directory is not writable; choose a Termux-private writable path", "path", dataDir, "error", err)
 		os.Exit(1)
 	}
 	profiles, err := store.NewJSON(filepath.Join(dataDir, "profiles.json"))
@@ -190,4 +196,39 @@ func closeInstanceRuntime(logger *slog.Logger, runtime *instanceruntime.Manager)
 	} else {
 		logger.Info("instance runtime stopped")
 	}
+}
+
+
+func androidABI() string {
+	if runtime.GOOS != "android" {
+		return "not-android"
+	}
+	switch runtime.GOARCH {
+	case "arm64":
+		return "arm64-v8a"
+	case "arm":
+		return "armeabi-v7a"
+	case "386":
+		return "x86"
+	case "amd64":
+		return "x86_64"
+	default:
+		return "unknown"
+	}
+}
+
+func checkWritableDirectory(dir string) error {
+	file, err := os.CreateTemp(dir, ".sus-write-check-*")
+	if err != nil {
+		return err
+	}
+	name := file.Name()
+	if err := file.Close(); err != nil {
+		_ = os.Remove(name)
+		return err
+	}
+	if err := os.Remove(name); err != nil {
+		return err
+	}
+	return nil
 }
