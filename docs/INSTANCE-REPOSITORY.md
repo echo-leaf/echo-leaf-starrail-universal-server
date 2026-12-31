@@ -28,6 +28,19 @@ A `Repository` serializes its own operations with a mutex. The underlying `store
 
 `MarkForRecovery` updates records individually, not as one transaction. If a write fails partway through, it returns the number already updated and the error. It is safe to run again: records already marked `recovery_required` are left unchanged.
 
+## HTTP control surface
+
+The server exposes bearer-token-protected metadata endpoints when an instance repository is configured:
+
+- `GET /api/instances` — list records;
+- `POST /api/instances` — create a record with `id`, `name`, and `profile_id`;
+- `GET /api/instances/{id}` — read one record;
+- `PUT /api/instances/{id}/desired` — update desired state.
+
+These endpoints only manage durable metadata. Setting desired state to `running` does not launch a process, install an artifact, or mark observed state as running. Process orchestration will be a separate layer with explicit profile validation and readiness checks.
+
+At server startup, SUS runs `MarkForRecovery` before accepting requests. This safely flags records from a previous active state; it does not signal or relaunch old processes.
+
 ## Current boundary
 
-This package is a persistence foundation only. It is not yet wired into server startup, authenticated HTTP instance routes, the adapter lifecycle manager, or the external-process supervisor. Those integrations require separate tests and must not be inferred from repository tests.
+The repository and metadata API are wired into server startup, but no per-instance process manager or adapter lifecycle is connected yet. The metadata endpoints are not an engine launcher. Those integrations require separate tests and must not be inferred from repository/API tests.
