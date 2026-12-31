@@ -476,7 +476,9 @@ func (m *uncertainPutProfiles) Put(id string, raw json.RawMessage) error {
 func TestRepositoryPreservesRecordOnUncertainCommit(t *testing.T) {
 	profiles := &uncertainPutProfiles{memoryProfiles: newMemoryProfiles()}
 	repository, err := NewRepository(profiles)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	created, err := repository.Create("world", "World", "demo")
 	if err != nil || created.Revision != 1 {
