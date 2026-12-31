@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -22,6 +23,7 @@ var (
 	ErrAlreadyManaged = errors.New("instance already has a managed process")
 	ErrNotManaged     = errors.New("instance has no process managed by this SUS process")
 	ErrUnsafePath     = errors.New("engine profile path escapes its installation root")
+	ErrManagerClosed  = errors.New("instance runtime manager is closed")
 )
 
 type process interface {
@@ -41,6 +43,7 @@ type Manager struct {
 	profiles       *engineprofile.Repository
 	root           string
 	processes      map[string]process
+	closed         bool
 	newProcess     processFactory
 	healthInterval time.Duration
 }
@@ -85,6 +88,9 @@ func New(instances *instance.Repository, profiles *engineprofile.Repository, roo
 func (m *Manager) Start(id string) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	if m.closed {
+		return ErrManagerClosed
+	}
 
 	record, err := m.instances.Get(id)
 	if err != nil {
@@ -411,4 +417,26 @@ func safePath(root, candidate string) (string, error) {
 		return "", ErrUnsafePath
 	}
 	return resolved, nil
+}
+
+
+// Close prevents new starts and gracefully stops every process owned by this
+// manager. It never attempts to attach to or signal PIDs recovered from disk.
+func (m *Manager) Close() error {
+	m.mu.Lock()
+	m.closed = true
+	ids := make([]string, 0, len(m.processes))
+	for id := range m.processes {
+		ids = append(ids, id)
+	}
+	m.mu.Unlock()
+
+	sort.Strings(ids)
+	var closeErrors []error
+	for _, id := range ids {
+		if err := m.Stop(id); err != nil {
+			closeErrors = append(closeErrors, fmt.Errorf("stop instance %q: %w", id, err))
+		}
+	}
+	return errors.Join(closeErrors...)
 }
