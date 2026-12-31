@@ -98,7 +98,7 @@ for _ in {1..20}; do
   fi
   current_argv0="$(process_argv0 "$pid" 2>/dev/null || true)"
   if [[ "$current_argv0" != "$SUS_BIN" ]]; then
-    echo "Cannot verify the launched SUS process identity; refusing to report readiness." >&2
+    echo "Cannot verify the launched SUS process identity (observed argv0='$current_argv0', expected '$SUS_BIN'); refusing to report readiness." >&2
     tail -n 60 "$LOG_FILE" >&2 || true
     rm -f "$PID_FILE"
     exit 1
