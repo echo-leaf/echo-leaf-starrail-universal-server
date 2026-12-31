@@ -8,8 +8,8 @@ import (
 	"net"
 	"net/url"
 	"path"
-	"strconv"
 	"regexp"
+	"strconv"
 	"strings"
 )
 
@@ -160,7 +160,6 @@ func (p Profile) Validate() error {
 	}
 	return nil
 }
-
 
 func validateReadinessAddress(address string) error {
 	host, portText, err := net.SplitHostPort(address)
