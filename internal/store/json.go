@@ -11,6 +11,8 @@ import (
 	"sync"
 )
 
+// ErrCommitUncertain means the destination rename succeeded but syncing its parent directory failed.
+// The new value is visible to this process, but crash durability cannot be confirmed.
 var ErrCommitUncertain = errors.New("store commit completed but directory durability is uncertain")
 
 var syncDirectoryFn = syncDirectory
