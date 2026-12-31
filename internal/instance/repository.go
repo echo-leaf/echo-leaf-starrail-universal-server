@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"reflect"
 	"regexp"
 	"sort"
 	"strings"
@@ -77,7 +78,7 @@ type Repository struct {
 }
 
 func NewRepository(profiles store.Profiles) (*Repository, error) {
-	if profiles == nil {
+	if isNilProfiles(profiles) {
 		return nil, fmt.Errorf("%w: profile store is required", ErrInvalidArgument)
 	}
 	return &Repository{store: profiles, now: func() time.Time { return time.Now().UTC() }}, nil
@@ -362,6 +363,19 @@ func allowedTransition(from, to ObservedState) bool {
 		return to == StateRecoveryRequired || to == StateStopped || to == StateStarting
 	case StateRecoveryRequired:
 		return to == StateStopped || to == StateStarting || to == StateOrphaned
+	default:
+		return false
+	}
+}
+
+func isNilProfiles(profiles store.Profiles) bool {
+	if profiles == nil {
+		return true
+	}
+	value := reflect.ValueOf(profiles)
+	switch value.Kind() {
+	case reflect.Chan, reflect.Func, reflect.Interface, reflect.Map, reflect.Pointer, reflect.Slice:
+		return value.IsNil()
 	default:
 		return false
 	}
