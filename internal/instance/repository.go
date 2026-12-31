@@ -52,22 +52,22 @@ const (
 	StateUnhealthy        ObservedState = "unhealthy"
 	StateStopping         ObservedState = "stopping"
 	StateStopped          ObservedState = "stopped"
-	StateCrashed           ObservedState = "crashed"
-	StateOrphaned          ObservedState = "orphaned"
+	StateCrashed          ObservedState = "crashed"
+	StateOrphaned         ObservedState = "orphaned"
 	StateRecoveryRequired ObservedState = "recovery_required"
 )
 
 type Record struct {
-	SchemaVersion int          `json:"schema_version"`
-	ID            string       `json:"id"`
-	Name          string       `json:"name"`
-	ProfileID     string       `json:"profile_id"`
-	Desired       DesiredState `json:"desired_state"`
+	SchemaVersion int           `json:"schema_version"`
+	ID            string        `json:"id"`
+	Name          string        `json:"name"`
+	ProfileID     string        `json:"profile_id"`
+	Desired       DesiredState  `json:"desired_state"`
 	Observed      ObservedState `json:"observed_state"`
-	Revision      uint64       `json:"revision"`
-	CreatedAt     time.Time    `json:"created_at"`
-	UpdatedAt     time.Time    `json:"updated_at"`
-	LastError     string       `json:"last_error,omitempty"`
+	Revision      uint64        `json:"revision"`
+	CreatedAt     time.Time     `json:"created_at"`
+	UpdatedAt     time.Time     `json:"updated_at"`
+	LastError     string        `json:"last_error,omitempty"`
 }
 
 type Repository struct {
