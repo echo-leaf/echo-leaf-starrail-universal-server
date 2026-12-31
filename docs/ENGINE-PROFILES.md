@@ -6,7 +6,7 @@ Engine profiles are versioned, declarative descriptions of an external engine. T
 
 The `internal/engineprofile` package validates a profile before storing it under the `engine-profile:` key prefix in the existing durable JSON store. The repository supports create, get, and list operations. Reads validate the record again, reject unknown JSON fields, and ensure that the ID in the record matches its storage key.
 
-The repository does not download artifacts, install dependencies, expand environment variables, invoke a shell, or execute the configured launch command. An HTTPS artifact URL and SHA-256 digest are metadata only; a future installer must independently enforce operator approval, digest verification, safe extraction, and destination confinement.
+The repository does not download artifacts, install dependencies, expand environment variables, invoke a shell, or execute the configured launch command. Authenticated HTTP endpoints expose create, get, and list operations under `/api/engine-profiles`. An HTTPS artifact URL and SHA-256 digest are metadata only; a future installer must independently enforce operator approval, digest verification, safe extraction, and destination confinement.
 
 A single repository instance should be shared by callers in one SUS process. The underlying store does not offer cross-process compare-and-swap or transactions.
 
@@ -26,4 +26,4 @@ Only Android/Linux and the currently enumerated architecture values are accepted
 
 ## Current boundary
 
-This layer provides validated durable metadata only. It does not establish that an artifact is trustworthy, compatible with a specific device, safe to run, or compatible with any game client. Per-instance process management, artifact installation, runtime readiness probes, and end-to-end client compatibility remain separate work.
+This layer provides validated durable metadata only. It does not establish that an artifact is trustworthy, compatible with a specific device, safe to run, or compatible with any game client. Instance creation through the production server now requires an existing engine profile ID. Per-instance process management, artifact installation, runtime readiness probes, and end-to-end client compatibility remain separate work.
