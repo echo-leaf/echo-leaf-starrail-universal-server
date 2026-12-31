@@ -180,6 +180,47 @@ func TestManagerMarksUnexpectedProcessExitAsCrashed(t *testing.T) {
 	t.Fatalf("unexpected exit was not reconciled; observed=%s", record.Observed)
 }
 
+func TestManagerCanRestartAfterUnexpectedExit(t *testing.T) {
+	manager, instances, _, _ := setupRuntime(t)
+	var processes []*fakeProcess
+	manager.newProcess = func(supervisor.Config) (process, error) {
+		fake := &fakeProcess{}
+		processes = append(processes, fake)
+		return fake, nil
+	}
+	if err := manager.Start("world-1"); err != nil {
+		t.Fatal(err)
+	}
+	processes[0].exit()
+	deadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) {
+		record, err := instances.Get("world-1")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if record.Observed == instance.StateCrashed {
+			break
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	record, err := instances.Get("world-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if record.Observed != instance.StateCrashed {
+		t.Fatalf("instance did not reach crashed state: %s", record.Observed)
+	}
+	if err := manager.Start("world-1"); err != nil {
+		t.Fatalf("restart after crash: %v", err)
+	}
+	if len(processes) != 2 || !processes[1].Snapshot().Running {
+		t.Fatal("expected a new process to be running after restart")
+	}
+	if err := manager.Stop("world-1"); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestManagerStopDoesNotMarkExpectedExitAsCrash(t *testing.T) {
 	manager, instances, _, _ := setupRuntime(t)
 	fake := &fakeProcess{}
