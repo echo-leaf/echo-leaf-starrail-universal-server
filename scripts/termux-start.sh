@@ -10,6 +10,7 @@ LOG_DIR="$SUS_HOME/logs"
 LOG_FILE="$LOG_DIR/sus.log"
 PID_FILE="$SUS_HOME/sus.pid"
 TOKEN_FILE="$SUS_HOME/control-token"
+LOCK_DIR="$SUS_HOME/.lifecycle.lock"
 
 if [[ ! -x "$SUS_BIN" ]]; then
   echo "SUS binary missing or not executable: $SUS_BIN" >&2
@@ -19,6 +20,21 @@ fi
 
 mkdir -p "$SUS_DATA_DIR" "$SUS_ENGINE_ROOT" "$LOG_DIR"
 chmod 700 "$SUS_HOME" "$SUS_DATA_DIR" "$SUS_ENGINE_ROOT" "$LOG_DIR"
+
+# mkdir is atomic: prevent two launchers from racing and starting duplicate servers.
+if ! mkdir "$LOCK_DIR" 2>/dev/null; then
+  echo "Another SUS start/stop operation is already in progress." >&2
+  exit 1
+fi
+trap 'rmdir "$LOCK_DIR" 2>/dev/null || true' EXIT
+
+process_argv0() {
+  local argv0=""
+  [[ -r "/proc/$1/cmdline" ]] || return 1
+  IFS= read -r -d "" argv0 < "/proc/$1/cmdline" || [[ -n "$argv0" ]]
+  [[ -n "$argv0" ]] || return 1
+  printf "%s" "$argv0"
+}
 
 TOKEN_NOTE="provided through SUS_CONTROL_TOKEN environment"
 if [[ -z "${SUS_CONTROL_TOKEN:-}" ]]; then
@@ -49,8 +65,12 @@ fi
 if [[ -f "$PID_FILE" ]]; then
   old_pid="$(cat "$PID_FILE" 2>/dev/null || true)"
   if [[ "$old_pid" =~ ^[0-9]+$ ]] && kill -0 "$old_pid" 2>/dev/null; then
-    old_cmd="$(ps -p "$old_pid" -o args= 2>/dev/null || true)"
-    if [[ "$old_cmd" == *"$SUS_BIN"* ]]; then
+    old_argv0="$(process_argv0 "$old_pid" 2>/dev/null || true)"
+    if [[ -z "$old_argv0" ]]; then
+      echo "Cannot verify the existing PID $old_pid through /proc; refusing to start another server." >&2
+      exit 1
+    fi
+    if [[ "$old_argv0" == "$SUS_BIN" ]]; then
       if curl --silent --fail "http://$SUS_ADDR/health" >/dev/null; then
         echo "SUS is already running and healthy (PID $old_pid)."
         exit 0
