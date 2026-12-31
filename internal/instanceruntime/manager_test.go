@@ -4,9 +4,9 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"sync"
 	"testing"
 	"time"
-	"sync"
 
 	"github.com/echo-leaf/echo-leaf-starrail-universal-server/internal/engineprofile"
 	"github.com/echo-leaf/echo-leaf-starrail-universal-server/internal/instance"
@@ -47,7 +47,9 @@ func (p *fakeProcess) Done() <-chan struct{} {
 }
 
 func (p *fakeProcess) exit() {
+	p.mu.Lock()
 	p.running = false
+	p.mu.Unlock()
 	p.finish()
 }
 
@@ -147,7 +149,7 @@ func TestManagerStartsAndStopsIndependentInstanceProcess(t *testing.T) {
 	if record.Desired != instance.DesiredStopped || record.Observed != instance.StateStopped {
 		t.Fatalf("unexpected stopped record: %#v", record)
 	}
-	if fake.running {
+	if fake.Snapshot().Running {
 		t.Fatal("process remains running after Stop")
 	}
 }
@@ -196,7 +198,6 @@ func TestManagerStopDoesNotMarkExpectedExitAsCrash(t *testing.T) {
 		t.Fatalf("expected stop was misclassified: %#v", record)
 	}
 }
-
 
 func TestManagerRejectsExecutableSymlinkEscape(t *testing.T) {
 	manager, instances, _, root := setupRuntime(t)
