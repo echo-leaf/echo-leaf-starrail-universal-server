@@ -120,7 +120,9 @@ func (r *Repository) Create(id, name, profileID string) (Record, error) {
 		UpdatedAt:     now,
 	}
 	if err := r.put(record); err != nil {
-		if errors.Is(err, store.ErrCommitUncertain) { return cloneRecord(record), err }
+		if errors.Is(err, store.ErrCommitUncertain) {
+			return cloneRecord(record), err
+		}
 		return Record{}, err
 	}
 	return cloneRecord(record), nil
@@ -219,7 +221,9 @@ func (r *Repository) MarkForRecovery() (int, error) {
 			record.Observed = StateRecoveryRequired
 			record.LastError = "previous process state must be reconciled after SUS restart"
 			if err := r.commitUpdate(&record); err != nil {
-				if errors.Is(err, store.ErrCommitUncertain) { changed++ }
+				if errors.Is(err, store.ErrCommitUncertain) {
+					changed++
+				}
 				return changed, err
 			}
 			changed++
@@ -263,7 +267,9 @@ func (r *Repository) commitUpdate(record *Record) error {
 		record.UpdatedAt = record.CreatedAt
 	}
 	if err := r.put(*record); err != nil {
-		if !errors.Is(err, store.ErrCommitUncertain) { record.Revision-- }
+		if !errors.Is(err, store.ErrCommitUncertain) {
+			record.Revision--
+		}
 		return err
 	}
 	return nil
