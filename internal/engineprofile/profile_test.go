@@ -59,6 +59,23 @@ func TestRejectsUnsupportedRuntimeAndReadiness(t *testing.T) {
 	}
 }
 
+func TestRejectsInvalidReadinessAddresses(t *testing.T) {
+	for _, address := range []string{"", "127.0.0.1", "localhost:0", "localhost:65536"} {
+		p := validProfile()
+		p.Readiness.Address = address
+		if err := p.Validate(); err == nil {
+			t.Errorf("expected invalid HTTP readiness address %q to be rejected", address)
+		}
+	}
+	p := validProfile()
+	p.Readiness.Kind = "tcp"
+	p.Readiness.Path = ""
+	p.Readiness.Address = "127.0.0.1"
+	if err := p.Validate(); err == nil {
+		t.Fatal("expected TCP readiness address without a port to be rejected")
+	}
+}
+
 func TestRejectsNULInArguments(t *testing.T) {
 	p := validProfile()
 	p.Launch.Args = []string{"--flag\x00malicious"}
