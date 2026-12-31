@@ -346,7 +346,7 @@ func validObservedState(state ObservedState) bool {
 func allowedTransition(from, to ObservedState) bool {
 	switch from {
 	case StateCreated:
-		return to == StateStarting || to == StateStopped
+		return to == StateStarting || to == StateStopped || to == StateCrashed
 	case StateStarting:
 		return to == StateRunning || to == StateUnhealthy || to == StateStopped || to == StateCrashed
 	case StateRunning:
