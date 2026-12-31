@@ -23,6 +23,9 @@ jobs:
       - name: Validate Termux helper shell syntax
         shell: bash
         run: bash -n scripts/termux-start.sh scripts/termux-stop.sh
+      - name: Test Termux helper lifecycle safety
+        shell: bash
+        run: bash scripts/test-termux-helpers.sh
       - name: Set up Go
         uses: actions/setup-go@v5
         with:
