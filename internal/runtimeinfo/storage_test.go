@@ -8,6 +8,19 @@ import (
 	"testing"
 )
 
+func TestHasLowStorage(t *testing.T) {
+	threshold := uint64(512 << 20)
+	if !HasLowStorage(Info{Storage: &StorageInfo{AvailableBytes: threshold - 1}}, threshold) {
+		t.Fatal("expected low-storage warning below threshold")
+	}
+	if HasLowStorage(Info{Storage: &StorageInfo{AvailableBytes: threshold}}, threshold) {
+		t.Fatal("did not expect warning at threshold")
+	}
+	if HasLowStorage(Info{}, threshold) {
+		t.Fatal("missing storage data must be treated as unknown")
+	}
+}
+
 func TestDetectStorageReportsFilesystemCapacity(t *testing.T) {
 	info, err := detectStorage(t.TempDir())
 	if err != nil {
