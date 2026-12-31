@@ -155,7 +155,13 @@ func TestManagerRejectsExecutableSymlinkEscape(t *testing.T) {
 
 func TestManagerStopWithoutLocalProcessDoesNotSignalRecoveredPID(t *testing.T) {
 	manager, instances, _, _ := setupRuntime(t)
-	if _, err := instances.SetObserved("world-1", instance.StateRecoveryRequired, "restart"); err != nil {
+	if _, err := instances.SetObserved("world-1", instance.StateStarting, ""); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := instances.SetObserved("world-1", instance.StateUnhealthy, "probe failed"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := instances.MarkForRecovery(); err != nil {
 		t.Fatal(err)
 	}
 	if err := manager.Stop("world-1"); err != nil {
