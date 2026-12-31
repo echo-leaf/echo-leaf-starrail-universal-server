@@ -5,8 +5,10 @@ package engineprofile
 import (
 	"errors"
 	"fmt"
+	"net"
 	"net/url"
 	"path"
+	"strconv"
 	"regexp"
 	"strings"
 )
@@ -137,12 +139,15 @@ func (p Profile) Validate() error {
 			return errors.New("process readiness must not define address or path")
 		}
 	case "http":
-		if p.Readiness.Address == "" || !strings.HasPrefix(p.Readiness.Path, "/") {
-			return errors.New("http readiness requires address and an absolute path")
+		if err := validateReadinessAddress(p.Readiness.Address); err != nil {
+			return fmt.Errorf("http readiness address: %w", err)
+		}
+		if !strings.HasPrefix(p.Readiness.Path, "/") {
+			return errors.New("http readiness requires an absolute path")
 		}
 	case "tcp":
-		if p.Readiness.Address == "" {
-			return errors.New("tcp readiness requires address")
+		if err := validateReadinessAddress(p.Readiness.Address); err != nil {
+			return fmt.Errorf("tcp readiness address: %w", err)
 		}
 	default:
 		return fmt.Errorf("unsupported readiness kind %q", p.Readiness.Kind)
@@ -152,6 +157,19 @@ func (p Profile) Validate() error {
 	}
 	if p.Stop.TimeoutSeconds < 1 || p.Stop.TimeoutSeconds > 300 {
 		return errors.New("stop timeout_seconds must be between 1 and 300")
+	}
+	return nil
+}
+
+
+func validateReadinessAddress(address string) error {
+	host, portText, err := net.SplitHostPort(address)
+	if err != nil || strings.TrimSpace(host) == "" {
+		return errors.New("must be a host:port address")
+	}
+	port, err := strconv.Atoi(portText)
+	if err != nil || port < 1 || port > 65535 {
+		return errors.New("port must be between 1 and 65535")
 	}
 	return nil
 }
