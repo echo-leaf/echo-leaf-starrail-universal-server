@@ -70,7 +70,7 @@ func (p *fakeProcess) Snapshot() supervisor.Snapshot {
 	return supervisor.Snapshot{Configured: true, Running: running, PID: 1234}
 }
 
-func setupRuntime(t *testing.T) (*Manager, *instance.Repository, *engineprofile.Repository, string) {
+func setupRuntime(t *testing.T, readinessOverride ...engineprofile.Readiness) (*Manager, *instance.Repository, *engineprofile.Repository, string) {
 	t.Helper()
 	data, err := store.NewJSON(filepath.Join(t.TempDir(), "store.json"))
 	if err != nil {
@@ -93,6 +93,10 @@ func setupRuntime(t *testing.T) (*Manager, *instance.Repository, *engineprofile.
 	if err := os.WriteFile(executable, []byte("placeholder"), 0o700); err != nil {
 		t.Fatal(err)
 	}
+	readiness := engineprofile.Readiness{Kind: "process", TimeoutSeconds: 10}
+	if len(readinessOverride) > 0 {
+		readiness = readinessOverride[0]
+	}
 	profile := engineprofile.Profile{
 		SchemaVersion: 1,
 		ID:            "demo-engine",
@@ -101,7 +105,7 @@ func setupRuntime(t *testing.T) (*Manager, *instance.Repository, *engineprofile.
 		Runtime:       engineprofile.Runtime{GOOS: []string{"android"}, GOARCH: []string{"arm64"}},
 		Artifact:      engineprofile.Artifact{URL: "https://example.org/engine.tar.gz", Revision: "v1.0.0", SHA256: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},
 		Launch:        engineprofile.Launch{Executable: "engine"},
-		Readiness:     engineprofile.Readiness{Kind: "process", TimeoutSeconds: 10},
+		Readiness:     readiness,
 		Stop:          engineprofile.StopPolicy{TimeoutSeconds: 10},
 	}
 	if _, err := profiles.Create(profile); err != nil {
@@ -168,6 +172,35 @@ func TestTCPReadinessProbeConnectsToConfiguredEndpoint(t *testing.T) {
 	defer cancel()
 	if err := probeReadiness(ctx, readiness, fake); err != nil {
 		t.Fatalf("TCP readiness probe failed: %v", err)
+	}
+}
+
+func TestManagerRecordsUnhealthyWhenReadinessTimesOut(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		http.Error(w, "starting", http.StatusServiceUnavailable)
+	}))
+	defer server.Close()
+	readiness := engineprofile.Readiness{
+		Kind: "http", Address: server.Listener.Addr().String(), Path: "/health", TimeoutSeconds: 1,
+	}
+	manager, instances, _, _ := setupRuntime(t, readiness)
+	fake := &fakeProcess{}
+	manager.newProcess = func(supervisor.Config) (process, error) { return fake, nil }
+	if err := manager.Start("world-1"); err == nil {
+		t.Fatal("expected readiness timeout")
+	}
+	record, err := instances.Get("world-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if record.Observed != instance.StateUnhealthy || record.Desired != instance.DesiredRunning {
+		t.Fatalf("unexpected state after readiness timeout: %#v", record)
+	}
+	if !fake.Snapshot().Running {
+		t.Fatal("readiness timeout should not silently kill the running process")
+	}
+	if err := manager.Stop("world-1"); err != nil {
+		t.Fatal(err)
 	}
 }
 
