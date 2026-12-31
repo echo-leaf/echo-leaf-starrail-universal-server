@@ -9,8 +9,8 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
-	"sync/atomic"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -494,7 +494,6 @@ func TestStopCancelsStartupReadinessWithoutWaitingForTimeout(t *testing.T) {
 		t.Fatal("Start did not return after Stop canceled readiness")
 	}
 }
-
 
 func TestStartReportsMissingEngineExecutePermission(t *testing.T) {
 	manager, _, _, root := setupRuntime(t)
