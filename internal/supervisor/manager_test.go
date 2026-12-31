@@ -79,8 +79,17 @@ func TestStartStatusLogsAndStop(t *testing.T) {
 	if !strings.Contains(manager.Snapshot().LogTail, "supervisor-helper-ready") {
 		t.Fatal("helper output was not captured")
 	}
+	done := manager.Done()
+	if done == nil {
+		t.Fatal("expected process completion channel")
+	}
 	if err := manager.Stop(2 * time.Second); err != nil {
 		t.Fatalf("Stop() error=%v", err)
+	}
+	select {
+	case <-done:
+	case <-time.After(time.Second):
+		t.Fatal("process completion channel was not closed after Stop")
 	}
 	status := manager.Snapshot()
 	if status.Running {
