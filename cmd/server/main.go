@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/echo-leaf/echo-leaf-starrail-universal-server/internal/httpapi"
+	"github.com/echo-leaf/echo-leaf-starrail-universal-server/internal/instance"
 	"github.com/echo-leaf/echo-leaf-starrail-universal-server/internal/store"
 	"github.com/echo-leaf/echo-leaf-starrail-universal-server/internal/supervisor"
 	"github.com/echo-leaf/echo-leaf-starrail-universal-server/internal/versioning"
@@ -37,6 +38,20 @@ func main() {
 	if err != nil {
 		logger.Error("initialize profile store", "error", err)
 		os.Exit(1)
+	}
+
+	instances, err := instance.NewRepository(profiles)
+	if err != nil {
+		logger.Error("initialize instance repository", "error", err)
+		os.Exit(1)
+	}
+	recovered, err := instances.MarkForRecovery()
+	if err != nil {
+		logger.Error("mark instances for startup recovery", "error", err)
+		os.Exit(1)
+	}
+	if recovered > 0 {
+		logger.Warn("instances require explicit runtime reconciliation after restart", "count", recovered)
 	}
 	manifest, err := versioning.Load(manifestPath)
 	if err != nil {
@@ -72,7 +87,7 @@ func main() {
 
 	server := &http.Server{
 		Addr:              addr,
-		Handler:           httpapi.NewWithEngine(profiles, manifest, engine, controlToken),
+		Handler:           httpapi.NewWithInstances(profiles, manifest, engine, controlToken, instances),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
