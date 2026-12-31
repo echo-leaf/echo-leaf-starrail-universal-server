@@ -188,7 +188,6 @@ func (m *Manager) Stop(id string) error {
 	return nil
 }
 
-
 func (m *Manager) monitorExit(id string, proc process) {
 	done := proc.Done()
 	if done == nil {
