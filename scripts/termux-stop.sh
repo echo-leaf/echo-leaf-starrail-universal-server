@@ -4,6 +4,26 @@ set -euo pipefail
 SUS_HOME="${SUS_HOME:-$HOME/sus}"
 SUS_BIN="${SUS_BIN:-$SUS_HOME/sus-server}"
 PID_FILE="$SUS_HOME/sus.pid"
+LOCK_DIR="$SUS_HOME/.lifecycle.lock"
+
+if [[ ! -d "$SUS_HOME" ]]; then
+  echo "No SUS home directory found; SUS is not running."
+  exit 0
+fi
+
+if ! mkdir "$LOCK_DIR" 2>/dev/null; then
+  echo "Another SUS start/stop operation is already in progress." >&2
+  exit 1
+fi
+trap 'rmdir "$LOCK_DIR" 2>/dev/null || true' EXIT
+
+process_argv0() {
+  local argv0=""
+  [[ -r "/proc/$1/cmdline" ]] || return 1
+  IFS= read -r -d "" argv0 < "/proc/$1/cmdline" || [[ -n "$argv0" ]]
+  [[ -n "$argv0" ]] || return 1
+  printf "%s" "$argv0"
+}
 
 if [[ ! -f "$PID_FILE" ]]; then
   echo "No SUS PID file found."
@@ -23,8 +43,8 @@ if ! kill -0 "$pid" 2>/dev/null; then
   exit 0
 fi
 
-cmd="$(ps -p "$pid" -o args= 2>/dev/null || true)"
-if [[ "$cmd" != *"$SUS_BIN"* ]]; then
+argv0="$(process_argv0 "$pid" 2>/dev/null || true)"
+if [[ -z "$argv0" || "$argv0" != "$SUS_BIN" ]]; then
   echo "PID $pid does not match the configured SUS binary; refusing to signal it." >&2
   exit 1
 fi
