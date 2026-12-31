@@ -25,6 +25,7 @@ type process interface {
 	Start() error
 	Stop(time.Duration) error
 	Snapshot() supervisor.Snapshot
+	Done() <-chan struct{}
 }
 
 type processFactory func(supervisor.Config) (process, error)
@@ -119,6 +120,7 @@ func (m *Manager) Start(id string) error {
 		_, _ = m.instances.SetObserved(id, instance.StateCrashed, err.Error())
 		return fmt.Errorf("record running instance: %w", err)
 	}
+	go m.monitorExit(id, proc)
 	return nil
 }
 
@@ -145,6 +147,19 @@ func (m *Manager) Stop(id string) error {
 	if _, err := m.instances.SetDesired(id, instance.DesiredStopped); err != nil {
 		return fmt.Errorf("set desired state: %w", err)
 	}
+	if !proc.Snapshot().Running {
+		delete(m.processes, id)
+		if record.Observed != instance.StateCrashed {
+			reason := processExitReason(proc.Snapshot())
+			if _, err := m.instances.SetObserved(id, instance.StateCrashed, reason); err != nil {
+				return fmt.Errorf("record exited instance: %w", err)
+			}
+		}
+		if _, err := m.instances.SetObserved(id, instance.StateStopped, ""); err != nil {
+			return fmt.Errorf("record stopped instance: %w", err)
+		}
+		return nil
+	}
 	if _, err := m.instances.SetObserved(id, instance.StateStopping, ""); err != nil {
 		return fmt.Errorf("mark instance stopping: %w", err)
 	}
@@ -161,6 +176,42 @@ func (m *Manager) Stop(id string) error {
 		return fmt.Errorf("stop instance process: %w", stopErr)
 	}
 	return nil
+}
+
+
+func (m *Manager) monitorExit(id string, proc process) {
+	done := proc.Done()
+	if done == nil {
+		return
+	}
+	<-done
+
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	current, exists := m.processes[id]
+	if !exists || current != proc {
+		return
+	}
+	record, err := m.instances.Get(id)
+	if err != nil || record.Desired != instance.DesiredRunning {
+		return
+	}
+	if record.Observed != instance.StateRunning && record.Observed != instance.StateStarting &&
+		record.Observed != instance.StateUnhealthy {
+		return
+	}
+	snapshot := proc.Snapshot()
+	_, _ = m.instances.SetObserved(id, instance.StateCrashed, processExitReason(snapshot))
+}
+
+func processExitReason(snapshot supervisor.Snapshot) string {
+	if snapshot.LastError != "" {
+		return snapshot.LastError
+	}
+	if snapshot.ExitCode != nil {
+		return fmt.Sprintf("engine process exited unexpectedly with exit code %d", *snapshot.ExitCode)
+	}
+	return "engine process exited unexpectedly"
 }
 
 func (m *Manager) Snapshot(id string) (supervisor.Snapshot, error) {
