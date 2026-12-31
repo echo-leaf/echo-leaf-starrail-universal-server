@@ -24,6 +24,7 @@ var (
 	ErrNotManaged     = errors.New("instance has no process managed by this SUS process")
 	ErrUnsafePath     = errors.New("engine profile path escapes its installation root")
 	ErrManagerClosed  = errors.New("instance runtime manager is closed")
+	ErrStartCanceled  = errors.New("instance startup was canceled")
 )
 
 type process interface {
@@ -43,6 +44,7 @@ type Manager struct {
 	profiles       *engineprofile.Repository
 	root           string
 	processes      map[string]process
+	starting       map[string]context.CancelFunc
 	closed         bool
 	newProcess     processFactory
 	healthInterval time.Duration
@@ -75,6 +77,7 @@ func New(instances *instance.Repository, profiles *engineprofile.Repository, roo
 		profiles:       profiles,
 		root:           absolute,
 		processes:      make(map[string]process),
+		starting:       make(map[string]context.CancelFunc),
 		healthInterval: 10 * time.Second,
 		newProcess: func(config supervisor.Config) (process, error) {
 			return supervisor.New(config)
@@ -87,73 +90,114 @@ func New(instances *instance.Repository, profiles *engineprofile.Repository, roo
 // extracts, or installs artifacts.
 func (m *Manager) Start(id string) error {
 	m.mu.Lock()
-	defer m.mu.Unlock()
 	if m.closed {
+		m.mu.Unlock()
 		return ErrManagerClosed
 	}
-
+	if _, exists := m.starting[id]; exists {
+		m.mu.Unlock()
+		return ErrAlreadyManaged
+	}
 	record, err := m.instances.Get(id)
 	if err != nil {
+		m.mu.Unlock()
 		return fmt.Errorf("load instance: %w", err)
 	}
 	if existing, exists := m.processes[id]; exists {
 		snapshot := existing.Snapshot()
 		if snapshot.Running {
+			m.mu.Unlock()
 			return ErrAlreadyManaged
 		}
 		delete(m.processes, id)
 		switch record.Observed {
 		case instance.StateStarting, instance.StateRunning, instance.StateUnhealthy, instance.StateStopping:
 			if _, err := m.instances.SetObserved(id, instance.StateCrashed, processExitReason(snapshot)); err != nil {
+				m.mu.Unlock()
 				return fmt.Errorf("reconcile exited instance before restart: %w", err)
 			}
 		}
 	}
 	profile, err := m.profiles.Get(record.ProfileID)
 	if err != nil {
+		m.mu.Unlock()
 		return fmt.Errorf("load engine profile: %w", err)
 	}
 	config, err := m.resolveConfig(profile)
 	if err != nil {
 		_, _ = m.instances.SetObserved(id, instance.StateCrashed, err.Error())
+		m.mu.Unlock()
 		return err
 	}
-
 	if _, err := m.instances.SetDesired(id, instance.DesiredRunning); err != nil {
+		m.mu.Unlock()
 		return fmt.Errorf("set desired state: %w", err)
 	}
 	if _, err := m.instances.SetObserved(id, instance.StateStarting, ""); err != nil {
+		m.mu.Unlock()
 		return fmt.Errorf("mark instance starting: %w", err)
 	}
 	proc, err := m.newProcess(config)
 	if err != nil {
 		_, _ = m.instances.SetObserved(id, instance.StateCrashed, err.Error())
+		m.mu.Unlock()
 		return fmt.Errorf("configure instance process: %w", err)
 	}
 	if err := proc.Start(); err != nil {
 		_, _ = m.instances.SetObserved(id, instance.StateCrashed, err.Error())
+		m.mu.Unlock()
 		return fmt.Errorf("start instance process: %w", err)
 	}
 	m.processes[id] = proc
-	if err := waitForReadiness(profile.Readiness, proc); err != nil {
+	timeout := time.Duration(profile.Readiness.TimeoutSeconds) * time.Second
+	readinessCtx, cancel := context.WithTimeout(context.Background(), timeout)
+	m.starting[id] = cancel
+	m.mu.Unlock()
+
+	// Readiness probes may take seconds. Do not hold the manager lock here:
+	// Stop and Close must remain responsive while an engine is warming up.
+	readinessErr := waitForReadiness(readinessCtx, profile.Readiness, proc)
+	cancel()
+
+	m.mu.Lock()
+	delete(m.starting, id)
+	current, exists := m.processes[id]
+	if !exists || current != proc {
+		m.mu.Unlock()
+		return ErrStartCanceled
+	}
+	currentRecord, recordErr := m.instances.Get(id)
+	if recordErr != nil {
+		m.mu.Unlock()
+		return fmt.Errorf("reload instance after readiness: %w", recordErr)
+	}
+	if currentRecord.Desired != instance.DesiredRunning {
+		m.mu.Unlock()
+		return ErrStartCanceled
+	}
+	if readinessErr != nil {
 		observed := instance.StateUnhealthy
 		if !proc.Snapshot().Running {
 			observed = instance.StateCrashed
 		}
-		if _, stateErr := m.instances.SetObserved(id, observed, err.Error()); stateErr != nil {
+		if _, stateErr := m.instances.SetObserved(id, observed, readinessErr.Error()); stateErr != nil {
 			go m.monitorInstance(id, proc, profile.Readiness)
-			return fmt.Errorf("readiness failed (%v) and state update failed: %w", err, stateErr)
+			m.mu.Unlock()
+			return fmt.Errorf("readiness failed (%v) and state update failed: %w", readinessErr, stateErr)
 		}
 		go m.monitorInstance(id, proc, profile.Readiness)
-		return fmt.Errorf("instance did not become ready: %w", err)
+		m.mu.Unlock()
+		return fmt.Errorf("instance did not become ready: %w", readinessErr)
 	}
 	if _, err := m.instances.SetObserved(id, instance.StateRunning, ""); err != nil {
 		_ = proc.Stop(5 * time.Second)
 		delete(m.processes, id)
 		_, _ = m.instances.SetObserved(id, instance.StateCrashed, err.Error())
+		m.mu.Unlock()
 		return fmt.Errorf("record running instance: %w", err)
 	}
 	go m.monitorInstance(id, proc, profile.Readiness)
+	m.mu.Unlock()
 	return nil
 }
 
@@ -162,6 +206,9 @@ func (m *Manager) Start(id string) error {
 func (m *Manager) Stop(id string) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	if cancel, starting := m.starting[id]; starting {
+		cancel()
+	}
 
 	record, err := m.instances.Get(id)
 	if err != nil {
@@ -211,10 +258,7 @@ func (m *Manager) Stop(id string) error {
 	return nil
 }
 
-func waitForReadiness(readiness engineprofile.Readiness, proc process) error {
-	timeout := time.Duration(readiness.TimeoutSeconds) * time.Second
-	ctx, cancel := context.WithTimeout(context.Background(), timeout)
-	defer cancel()
+func waitForReadiness(ctx context.Context, readiness engineprofile.Readiness, proc process) error {
 	ticker := time.NewTicker(250 * time.Millisecond)
 	defer ticker.Stop()
 	done := proc.Done()
