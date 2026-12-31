@@ -28,6 +28,9 @@ The launcher checks that the binary is executable, creates private data/log/engi
 
 To use authenticated instance-management APIs, read the token locally in Termux and provide it as an Authorization Bearer header. Do not expose the service beyond loopback.
 
+
+The runtime endpoint includes filesystem capacity for the configured SUS data directory (`total_bytes`, `available_bytes`, and `free_bytes`) when the platform supports it. These are filesystem-level figures, not a guarantee that Android will keep the process alive; keep adequate free space for logs, backups, and engine data.
+
 ## 3. Stop cleanly
 
 ```sh
