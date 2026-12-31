@@ -19,6 +19,7 @@ import (
 	"github.com/echo-leaf/echo-leaf-starrail-universal-server/internal/instance"
 	"github.com/echo-leaf/echo-leaf-starrail-universal-server/internal/instanceruntime"
 	"github.com/echo-leaf/echo-leaf-starrail-universal-server/internal/runtimeinfo"
+	"github.com/echo-leaf/echo-leaf-starrail-universal-server/internal/serverlock"
 	"github.com/echo-leaf/echo-leaf-starrail-universal-server/internal/store"
 	"github.com/echo-leaf/echo-leaf-starrail-universal-server/internal/supervisor"
 	"github.com/echo-leaf/echo-leaf-starrail-universal-server/internal/versioning"
@@ -43,6 +44,16 @@ func main() {
 		logger.Error("data directory is not writable; choose a Termux-private writable path", "path", dataDir, "error", err)
 		os.Exit(1)
 	}
+	dataLock, err := serverlock.Acquire(filepath.Join(dataDir, ".sus-server.lock"))
+	if err != nil {
+		logger.Error("cannot use SUS data directory", "error", err, "hint", "stop the other SUS process or choose a separate SUS_DATA_DIR")
+		os.Exit(1)
+	}
+	defer func() {
+		if err := dataLock.Close(); err != nil {
+			logger.Warn("release SUS data-directory lock", "error", err)
+		}
+	}()
 	storageInfo := runtimeinfo.Detect()
 	if runtimeinfo.HasLowStorage(storageInfo, runtimeinfo.DefaultMinimumAvailableBytes) {
 		logger.Warn("low available storage; backups and engine data may fail", "available_bytes", storageInfo.Storage.AvailableBytes, "warning_threshold_bytes", runtimeinfo.DefaultMinimumAvailableBytes)
