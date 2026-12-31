@@ -4,6 +4,7 @@ import (
 	"os"
 	"runtime"
 	"strings"
+	"path/filepath"
 )
 
 // Info describes the process target without exposing environment values or paths.
@@ -14,6 +15,7 @@ type Info struct {
 	Termux      bool     `json:"termux"`
 	PRootHint   bool     `json:"proot_hint"`
 	Limitations []string `json:"limitations"`
+	Storage     *StorageInfo `json:"storage,omitempty"`
 }
 
 // Detect reports conservative runtime hints. PRoot detection is heuristic;
@@ -40,7 +42,12 @@ func Detect() Info {
 			"Linux target detected, but the process cannot reliably determine whether it is native Linux or running under PRoot.",
 		)
 	}
-	return Info{GOOS: runtime.GOOS, GOARCH: runtime.GOARCH, Class: class, Termux: termux, PRootHint: prootHint, Limitations: limitations}
+	dataDir := os.Getenv("SUS_DATA_DIR")
+	if dataDir == "" {
+		dataDir = "data"
+	}
+	storage, _ := detectStorage(filepath.Clean(dataDir))
+	return Info{GOOS: runtime.GOOS, GOARCH: runtime.GOARCH, Class: class, Termux: termux, PRootHint: prootHint, Limitations: limitations, Storage: storage}
 }
 
 func hasAnyEnv(names ...string) bool {
