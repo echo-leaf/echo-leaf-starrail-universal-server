@@ -33,6 +33,7 @@ jobs:
       - name: Verify Go formatting
         shell: bash
         run: |
+          gofmt -d ./cmd ./internal
           unformatted="$(gofmt -l ./cmd ./internal)"
           if [ -n "$unformatted" ]; then
             echo "The following Go files need gofmt:"
