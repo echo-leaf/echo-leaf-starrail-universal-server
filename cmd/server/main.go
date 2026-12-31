@@ -125,6 +125,7 @@ func main() {
 	case err := <-errCh:
 		if err != nil && !errors.Is(err, http.ErrServerClosed) {
 			logger.Error("HTTP server stopped unexpectedly", "error", err)
+			closeInstanceRuntime(logger, instanceRuntime)
 			if engine != nil {
 				if closeErr := engine.Close(); closeErr != nil {
 					logger.Error("managed engine shutdown failed", "error", closeErr)
@@ -141,6 +142,7 @@ func main() {
 			if closeErr := server.Close(); closeErr != nil {
 				logger.Error("force close failed", "error", closeErr)
 			}
+			closeInstanceRuntime(logger, instanceRuntime)
 			if engine != nil {
 				if engineErr := engine.Close(); engineErr != nil {
 					logger.Error("managed engine shutdown failed", "error", engineErr)
@@ -148,6 +150,7 @@ func main() {
 			}
 			os.Exit(1)
 		}
+		closeInstanceRuntime(logger, instanceRuntime)
 		if engine != nil {
 			if err := engine.Close(); err != nil {
 				logger.Error("managed engine shutdown failed", "error", err)
@@ -176,4 +179,16 @@ func env(key, fallback string) string {
 		return value
 	}
 	return fallback
+}
+
+
+func closeInstanceRuntime(logger *slog.Logger, runtime *instanceruntime.Manager) {
+	if runtime == nil {
+		return
+	}
+	if err := runtime.Close(); err != nil {
+		logger.Error("instance runtime shutdown failed", "error", err)
+	} else {
+		logger.Info("instance runtime stopped")
+	}
 }
