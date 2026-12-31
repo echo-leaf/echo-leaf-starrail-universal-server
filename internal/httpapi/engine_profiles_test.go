@@ -102,7 +102,6 @@ func TestEngineProfileRouteRejectsInvalidAndDuplicateProfiles(t *testing.T) {
 	}
 }
 
-
 type uncertainEngineProfileStore struct {
 	store.Profiles
 }
