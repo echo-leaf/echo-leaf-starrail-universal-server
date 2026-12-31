@@ -81,12 +81,22 @@ func (m *Manager) Start(id string) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
-	if _, exists := m.processes[id]; exists {
-		return ErrAlreadyManaged
-	}
 	record, err := m.instances.Get(id)
 	if err != nil {
 		return fmt.Errorf("load instance: %w", err)
+	}
+	if existing, exists := m.processes[id]; exists {
+		snapshot := existing.Snapshot()
+		if snapshot.Running {
+			return ErrAlreadyManaged
+		}
+		delete(m.processes, id)
+		switch record.Observed {
+		case instance.StateStarting, instance.StateRunning, instance.StateUnhealthy, instance.StateStopping:
+			if _, err := m.instances.SetObserved(id, instance.StateCrashed, processExitReason(snapshot)); err != nil {
+				return fmt.Errorf("reconcile exited instance before restart: %w", err)
+			}
+		}
 	}
 	profile, err := m.profiles.Get(record.ProfileID)
 	if err != nil {
