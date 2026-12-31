@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
+	"sync"
 
 	"github.com/echo-leaf/echo-leaf-starrail-universal-server/internal/engineprofile"
 	"github.com/echo-leaf/echo-leaf-starrail-universal-server/internal/instance"
@@ -17,6 +18,8 @@ type fakeProcess struct {
 	running  bool
 	startErr error
 	stopErr  error
+	done     chan struct{}
+	once     sync.Once
 }
 
 func (p *fakeProcess) Start() error {
@@ -24,12 +27,29 @@ func (p *fakeProcess) Start() error {
 		return p.startErr
 	}
 	p.running = true
+	p.done = make(chan struct{})
 	return nil
 }
 
 func (p *fakeProcess) Stop(time.Duration) error {
 	p.running = false
+	p.finish()
 	return p.stopErr
+}
+
+func (p *fakeProcess) Done() <-chan struct{} {
+	return p.done
+}
+
+func (p *fakeProcess) exit() {
+	p.running = false
+	p.finish()
+}
+
+func (p *fakeProcess) finish() {
+	if p.done != nil {
+		p.once.Do(func() { close(p.done) })
+	}
 }
 
 func (p *fakeProcess) Snapshot() supervisor.Snapshot {
@@ -123,6 +143,52 @@ func TestManagerStartsAndStopsIndependentInstanceProcess(t *testing.T) {
 		t.Fatal("process remains running after Stop")
 	}
 }
+
+func TestManagerMarksUnexpectedProcessExitAsCrashed(t *testing.T) {
+	manager, instances, _, _ := setupRuntime(t)
+	fake := &fakeProcess{}
+	manager.newProcess = func(supervisor.Config) (process, error) { return fake, nil }
+	if err := manager.Start("world-1"); err != nil {
+		t.Fatal(err)
+	}
+	fake.exit()
+	deadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) {
+		record, err := instances.Get("world-1")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if record.Observed == instance.StateCrashed {
+			if record.LastError == "" {
+				t.Fatal("crashed instance must explain the unexpected exit")
+			}
+			return
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	record, _ := instances.Get("world-1")
+	t.Fatalf("unexpected exit was not reconciled; observed=%s", record.Observed)
+}
+
+func TestManagerStopDoesNotMarkExpectedExitAsCrash(t *testing.T) {
+	manager, instances, _, _ := setupRuntime(t)
+	fake := &fakeProcess{}
+	manager.newProcess = func(supervisor.Config) (process, error) { return fake, nil }
+	if err := manager.Start("world-1"); err != nil {
+		t.Fatal(err)
+	}
+	if err := manager.Stop("world-1"); err != nil {
+		t.Fatal(err)
+	}
+	record, err := instances.Get("world-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if record.Observed != instance.StateStopped {
+		t.Fatalf("expected stop was misclassified: %#v", record)
+	}
+}
+
 
 func TestManagerRejectsExecutableSymlinkEscape(t *testing.T) {
 	manager, instances, _, root := setupRuntime(t)
