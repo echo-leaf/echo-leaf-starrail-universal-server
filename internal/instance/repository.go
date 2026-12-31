@@ -254,7 +254,9 @@ func (r *Repository) update(id string, mutate func(*Record) error) (Record, erro
 		return cloneRecord(record), nil
 	}
 	if err := r.commitUpdate(&record); err != nil {
-		if errors.Is(err, store.ErrCommitUncertain) { return cloneRecord(record), err }
+		if errors.Is(err, store.ErrCommitUncertain) {
+			return cloneRecord(record), err
+		}
 		return Record{}, err
 	}
 	return cloneRecord(record), nil
