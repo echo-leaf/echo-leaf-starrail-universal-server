@@ -282,7 +282,7 @@ func waitForReadiness(ctx context.Context, readiness engineprofile.Readiness, pr
 
 		select {
 		case <-ctx.Done():
-			return fmt.Errorf("readiness probe timed out after %s: %w", timeout, lastErr)
+			return fmt.Errorf("readiness probe ended (%s): %w", ctx.Err(), lastErr)
 		case <-done:
 			return fmt.Errorf("process exited before readiness: %s", processExitReason(proc.Snapshot()))
 		case <-ticker.C:
