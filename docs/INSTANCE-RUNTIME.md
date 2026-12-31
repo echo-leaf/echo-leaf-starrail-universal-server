@@ -22,13 +22,19 @@ All routes below require the SUS control Bearer token:
 - `POST /api/instances/{id}/stop`
 - `GET /api/instances/{id}/runtime`
 
-The runtime returns process-level status and bounded log output from the supervisor. A process being alive is not proof that the game server is ready to accept clients. HTTP/TCP/process readiness probes are the next layer.
+The runtime returns process-level status and bounded log output from the supervisor. A process being alive is not proof that the game server is ready to accept clients. At startup, the runtime waits for the profile's readiness probe before recording `running`:
+
+- `process` confirms that the child process is alive.
+- `http` sends GET to `http://<address><path>` and accepts only 2xx responses.
+- `tcp` attempts a connection to the configured `host:port`.
+
+HTTP/TCP addresses must include an explicit host and valid port. Startup timeout is bounded by the profile's 1–300 second timeout.
 
 ## Lifecycle and recovery
 
 The manager only stops processes it started in the current SUS process. It never signals PIDs recovered from disk. After a SUS restart, records marked `recovery_required` must be explicitly started or stopped; no stale process is automatically attached.
 
-The current implementation updates observed state when start/stop operations complete. Unexpected process exits are monitored while the SUS process remains alive. If an instance still desires `running` but its child exits, SUS records `crashed` with the process error or exit code. An intentional stop is not classified as a crash. This monitor does not restart processes automatically. Continuous post-start health monitoring and automatic restart policy are not yet implemented. The process registry is in memory and does not survive SUS restart.
+The current implementation updates observed state when start/stop operations complete. Unexpected process exits are monitored while the SUS process remains alive. If an instance still desires `running` but its child exits, SUS records `crashed` with the process error or exit code. An intentional stop is not classified as a crash. The runtime rechecks the same readiness condition every 10 seconds while desired state remains `running`. A failed probe changes `running` to `unhealthy`; a later successful probe restores `running`. An exited child changes the state to `crashed`. These checks do not restart processes automatically; crash-loop limits, restart policy, and Android boot integration remain future work. The process registry is in memory and does not survive SUS restart.
 
 ## Android limitations
 
