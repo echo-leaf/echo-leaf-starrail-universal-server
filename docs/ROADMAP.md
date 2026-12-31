@@ -29,16 +29,17 @@ The roadmap is mobile-host-first and evidence-based. SUS is a hosting/control pl
 ## Stage 2 — Mobile process hosting
 - [x] Add durable per-instance desired/observed state, restart-recovery marking, and bearer-token-protected metadata routes; implementation and tests are under review in PR #3.
 - [x] Add durable declarative engine-profile storage and authenticated create/get/list endpoints; require existing engine profiles when creating production instances.
-- [x] Add an opt-in per-instance runtime registry using one supervisor per instance, authenticated start/stop/status endpoints, and executable/working-directory symlink confinement. Requires preinstalled engine files beneath `SUS_ENGINE_ROOT`; does not install artifacts or implement readiness probes.
+- [x] Add an opt-in per-instance runtime registry using one supervisor per instance, authenticated start/stop/status endpoints, and executable/working-directory symlink confinement. Requires preinstalled engine files beneath `SUS_ENGINE_ROOT`; startup and periodic readiness probes are implemented.
 - [x] Monitor unexpected child-process exits and reconcile desired-running instances to `crashed`; preserve expected-stop behavior and report exit details.
 - [x] Add bounded process, HTTP (2xx), and TCP readiness probes; record `unhealthy` on timeout and `crashed` when the process exits before readiness.
-- [ ] Add continuous post-start health monitoring, explicit automatic-restart policy, crash-loop limits, and Android boot integration.
+- [x] Recheck profile readiness every 10 seconds; transition `running` → `unhealthy` on failed probes and restore `running` after recovery.
+- [ ] Add explicit automatic-restart policy, crash-loop limits, and Android boot integration.
 - [x] Implement supervisor core with start/stop, bounded logs, exit status, and interrupt-then-kill timeout.
 - [x] Merge child environment overrides deterministically; validate environment keys and executable permissions; copy caller-owned argument/environment slices.
 - [x] Add an independent loopback demo engine and health endpoint for end-to-end process-hosting smoke tests.
 - [x] Wire supervisor to bearer-token-protected local status/start/stop/restart routes (requires a 32+ character secret; loopback bind remains enforced).
 - [ ] Add storage preflight, free-space checks, ABI detection, and actionable runtime diagnostics.
-- [ ] Integrate profile-driven readiness probes and startup timeouts; process-alive must not be confused with engine-ready.
+- [x] Integrate profile-driven readiness probes and startup timeouts; process-alive is not confused with engine-ready.
 - [x] Execute the demo-engine start/status/health/stop test on the user's Android 14 / Termux ARM64 device; a separate lock-screen survival check also passed for the observed session.
 - [ ] Test foreground/background behavior and recovery on named Android versions and vendors.
 
