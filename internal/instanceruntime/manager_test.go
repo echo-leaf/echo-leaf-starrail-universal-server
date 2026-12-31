@@ -134,7 +134,7 @@ func TestHTTPReadinessProbeAcceptsSuccessfulHealthResponse(t *testing.T) {
 	readiness := engineprofile.Readiness{
 		Kind: "http", Address: server.Listener.Addr().String(), Path: "/health", TimeoutSeconds: 2,
 	}
-	if err := waitForReadiness(readiness, fake); err != nil {
+	if err := waitForReadiness(context.Background(), readiness, fake); err != nil {
 		t.Fatalf("successful HTTP readiness probe failed: %v", err)
 	}
 }
@@ -455,5 +455,40 @@ func TestManagerCloseStopsOwnedProcessesAndRejectsNewStarts(t *testing.T) {
 	}
 	if err := manager.Start("world-1"); !errors.Is(err, ErrManagerClosed) {
 		t.Fatalf("Start after Close error=%v; want ErrManagerClosed", err)
+	}
+}
+
+
+func TestStopCancelsStartupReadinessWithoutWaitingForTimeout(t *testing.T) {
+	readiness := engineprofile.Readiness{
+		Kind: "http", Address: "127.0.0.1:1", Path: "/ready", TimeoutSeconds: 30,
+	}
+	manager, _, _, _ := setupRuntime(t, readiness)
+	fake := &fakeProcess{}
+	manager.newProcess = func(supervisor.Config) (process, error) { return fake, nil }
+
+	startResult := make(chan error, 1)
+	go func() { startResult <- manager.Start("world-1") }()
+	deadline := time.Now().Add(2 * time.Second)
+	for !fake.Snapshot().Running && time.Now().Before(deadline) {
+		time.Sleep(5 * time.Millisecond)
+	}
+	if !fake.Snapshot().Running {
+		t.Fatal("instance process did not start")
+	}
+	stopStarted := time.Now()
+	if err := manager.Stop("world-1"); err != nil {
+		t.Fatalf("stop while readiness is pending: %v", err)
+	}
+	if elapsed := time.Since(stopStarted); elapsed > time.Second {
+		t.Fatalf("Stop took %s while startup readiness was pending", elapsed)
+	}
+	select {
+	case err := <-startResult:
+		if !errors.Is(err, ErrStartCanceled) {
+			t.Fatalf("Start error=%v; want ErrStartCanceled", err)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("Start did not return after Stop canceled readiness")
 	}
 }
