@@ -138,7 +138,7 @@ func (m *Manager) Start(id string) error {
 			go m.monitorInstance(id, proc, profile.Readiness)
 			return fmt.Errorf("readiness failed (%v) and state update failed: %w", err, stateErr)
 		}
-		go m.monitorExit(id, proc)
+		go m.monitorInstance(id, proc, profile.Readiness)
 		return fmt.Errorf("instance did not become ready: %w", err)
 	}
 	if _, err := m.instances.SetObserved(id, instance.StateRunning, ""); err != nil {
@@ -147,7 +147,7 @@ func (m *Manager) Start(id string) error {
 		_, _ = m.instances.SetObserved(id, instance.StateCrashed, err.Error())
 		return fmt.Errorf("record running instance: %w", err)
 	}
-	go m.monitorExit(id, proc)
+	go m.monitorInstance(id, proc, profile.Readiness)
 	return nil
 }
 
