@@ -62,7 +62,9 @@ func (r *Repository) Create(profile Profile) (Profile, error) {
 		return Profile{}, fmt.Errorf("encode engine profile: %w", err)
 	}
 	if err := r.store.Put(key, encoded); err != nil {
-		if errors.Is(err, store.ErrCommitUncertain) { return cloneProfile(profile), fmt.Errorf("persist engine profile: %w", err) }
+		if errors.Is(err, store.ErrCommitUncertain) {
+			return cloneProfile(profile), fmt.Errorf("persist engine profile: %w", err)
+		}
 		return Profile{}, fmt.Errorf("persist engine profile: %w", err)
 	}
 	return cloneProfile(profile), nil
