@@ -12,20 +12,6 @@ import (
 	"github.com/echo-leaf/echo-leaf-starrail-universal-server/internal/versioning"
 )
 
-func validHTTPProfile() engineprofile.Profile {
-	return engineprofile.Profile{
-		SchemaVersion: 1,
-		ID: "demo-engine",
-		Version: "1.0.0",
-		License: "MIT",
-		Runtime: engineprofile.Runtime{GOOS: []string{"android"}, GOARCH: []string{"arm64"}},
-		Artifact: engineprofile.Artifact{URL: "https://example.org/engine.tar.gz", Revision: "v1.0.0", SHA256: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},
-		Launch: engineprofile.Launch{Executable: "bin/engine"},
-		Readiness: engineprofile.Readiness{Kind: "process", TimeoutSeconds: 10},
-		Stop: engineprofile.StopPolicy{TimeoutSeconds: 10},
-	}
-}
-
 func newEngineProfileTestHandler(t *testing.T) http.Handler {
 	t.Helper()
 	profiles, err := store.NewJSON(t.TempDir() + "/profiles.json")
