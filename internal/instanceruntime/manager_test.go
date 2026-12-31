@@ -151,7 +151,7 @@ func TestHTTPReadinessProbeRejectsUnsuccessfulHealthResponse(t *testing.T) {
 	readiness := engineprofile.Readiness{
 		Kind: "http", Address: server.Listener.Addr().String(), Path: "/health", TimeoutSeconds: 1,
 	}
-	if err := waitForReadiness(readiness, fake); err == nil {
+	if err := waitForReadiness(context.Background(), readiness, fake); err == nil {
 		t.Fatal("expected unsuccessful HTTP readiness response to time out")
 	}
 }
