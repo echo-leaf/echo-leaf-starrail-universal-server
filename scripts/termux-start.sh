@@ -96,12 +96,28 @@ for _ in {1..20}; do
     rm -f "$PID_FILE"
     exit 1
   fi
+  current_argv0="$(process_argv0 "$pid" 2>/dev/null || true)"
+  if [[ "$current_argv0" != "$SUS_BIN" ]]; then
+    echo "Cannot verify the launched SUS process identity; refusing to report readiness." >&2
+    tail -n 60 "$LOG_FILE" >&2 || true
+    rm -f "$PID_FILE"
+    exit 1
+  fi
   if curl --silent --fail "http://$SUS_ADDR/health" >/dev/null; then
-    echo "SUS is ready (PID $pid)."
-    echo "Health: http://$SUS_ADDR/health"
-    echo "Log: $LOG_FILE"
-    echo "Control token: $TOKEN_NOTE."
-    exit 0
+    # The health endpoint could belong to a different process already bound to
+    # the address. Re-check our exact child PID after curl before reporting ready.
+    current_argv0="$(process_argv0 "$pid" 2>/dev/null || true)"
+    if kill -0 "$pid" 2>/dev/null && [[ "$current_argv0" == "$SUS_BIN" ]]; then
+      echo "SUS is ready (PID $pid)."
+      echo "Health: http://$SUS_ADDR/health"
+      echo "Log: $LOG_FILE"
+      echo "Control token: $TOKEN_NOTE."
+      exit 0
+    fi
+    echo "A health endpoint responded, but the launched SUS process exited or changed identity." >&2
+    tail -n 60 "$LOG_FILE" >&2 || true
+    rm -f "$PID_FILE"
+    exit 1
   fi
   sleep 0.5
 done
