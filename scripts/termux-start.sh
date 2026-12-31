@@ -96,7 +96,15 @@ for _ in {1..20}; do
     rm -f "$PID_FILE"
     exit 1
   fi
-  current_argv0="$(process_argv0 "$pid" 2>/dev/null || true)"
+  # nohup/env may briefly remain visible as the child while exec is in
+  # progress. Give that wrapper a short window to become the configured binary.
+  current_argv0=""
+  for _identity_attempt in {1..10}; do
+    current_argv0="$(process_argv0 "$pid" 2>/dev/null || true)"
+    [[ "$current_argv0" == "$SUS_BIN" ]] && break
+    kill -0 "$pid" 2>/dev/null || break
+    sleep 0.1
+  done
   if [[ "$current_argv0" != "$SUS_BIN" ]]; then
     echo "Cannot verify the launched SUS process identity (observed argv0='$current_argv0', expected '$SUS_BIN'); refusing to report readiness." >&2
     tail -n 60 "$LOG_FILE" >&2 || true
