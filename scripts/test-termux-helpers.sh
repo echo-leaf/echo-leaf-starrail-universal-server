@@ -50,13 +50,13 @@ FAKE_BIN_DIR="$TMP/fake-bin"
 mkdir -p "$FAKE_BIN_DIR"
 cat > "$SUS_BIN" <<'EOF'
 #!/usr/bin/env sh
-sleep 0.1
+sleep 0.5
 exit 0
 EOF
 chmod 700 "$SUS_BIN"
 cat > "$FAKE_BIN_DIR/curl" <<'EOF'
 #!/usr/bin/env sh
-sleep 0.3
+sleep 1
 exit 0
 EOF
 chmod 700 "$FAKE_BIN_DIR/curl"
