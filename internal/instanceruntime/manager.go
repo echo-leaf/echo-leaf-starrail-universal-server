@@ -40,8 +40,9 @@ type Manager struct {
 	instances  *instance.Repository
 	profiles   *engineprofile.Repository
 	root       string
-	processes  map[string]process
-	newProcess processFactory
+	processes      map[string]process
+	newProcess     processFactory
+	healthInterval time.Duration
 }
 
 func New(instances *instance.Repository, profiles *engineprofile.Repository, root string) (*Manager, error) {
@@ -70,7 +71,8 @@ func New(instances *instance.Repository, profiles *engineprofile.Repository, roo
 		instances: instances,
 		profiles:  profiles,
 		root:      absolute,
-		processes: make(map[string]process),
+		processes:      make(map[string]process),
+		healthInterval: 10 * time.Second,
 		newProcess: func(config supervisor.Config) (process, error) {
 			return supervisor.New(config)
 		},
@@ -133,7 +135,7 @@ func (m *Manager) Start(id string) error {
 			observed = instance.StateCrashed
 		}
 		if _, stateErr := m.instances.SetObserved(id, observed, err.Error()); stateErr != nil {
-			go m.monitorExit(id, proc)
+			go m.monitorInstance(id, proc, profile.Readiness)
 			return fmt.Errorf("readiness failed (%v) and state update failed: %w", err, stateErr)
 		}
 		go m.monitorExit(id, proc)
@@ -277,13 +279,57 @@ func probeReadiness(ctx context.Context, readiness engineprofile.Readiness, proc
 	}
 }
 
-func (m *Manager) monitorExit(id string, proc process) {
+// monitorInstance continuously reconciles process exit and readiness while the
+// instance is desired to run. Probe I/O happens without holding the manager lock.
+func (m *Manager) monitorInstance(id string, proc process, readiness engineprofile.Readiness) {
 	done := proc.Done()
-	if done == nil {
-		return
+	interval := m.healthInterval
+	if interval <= 0 {
+		interval = 10 * time.Second
 	}
-	<-done
+	ticker := time.NewTicker(interval)
+	defer ticker.Stop()
 
+	for {
+		select {
+		case <-done:
+			m.reconcileExit(id, proc)
+			return
+		case <-ticker.C:
+			if !proc.Snapshot().Running {
+				m.reconcileExit(id, proc)
+				return
+			}
+			probeTimeout := time.Duration(readiness.TimeoutSeconds) * time.Second
+			if probeTimeout <= 0 || probeTimeout > 5*time.Second {
+				probeTimeout = 5 * time.Second
+			}
+			ctx, cancel := context.WithTimeout(context.Background(), probeTimeout)
+			err := probeReadiness(ctx, readiness, proc)
+			cancel()
+
+			m.mu.Lock()
+			current, exists := m.processes[id]
+			if !exists || current != proc {
+				m.mu.Unlock()
+				return
+			}
+			record, getErr := m.instances.Get(id)
+			if getErr != nil || record.Desired != instance.DesiredRunning {
+				m.mu.Unlock()
+				return
+			}
+			if err != nil && record.Observed == instance.StateRunning {
+				_, _ = m.instances.SetObserved(id, instance.StateUnhealthy, err.Error())
+			} else if err == nil && record.Observed == instance.StateUnhealthy {
+				_, _ = m.instances.SetObserved(id, instance.StateRunning, "")
+			}
+			m.mu.Unlock()
+		}
+	}
+}
+
+func (m *Manager) reconcileExit(id string, proc process) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	current, exists := m.processes[id]
@@ -298,8 +344,7 @@ func (m *Manager) monitorExit(id string, proc process) {
 		record.Observed != instance.StateUnhealthy {
 		return
 	}
-	snapshot := proc.Snapshot()
-	_, _ = m.instances.SetObserved(id, instance.StateCrashed, processExitReason(snapshot))
+	_, _ = m.instances.SetObserved(id, instance.StateCrashed, processExitReason(proc.Snapshot()))
 }
 
 func processExitReason(snapshot supervisor.Snapshot) string {
