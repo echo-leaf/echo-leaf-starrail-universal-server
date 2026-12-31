@@ -13,6 +13,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/echo-leaf/echo-leaf-starrail-universal-server/internal/engineprofile"
 	"github.com/echo-leaf/echo-leaf-starrail-universal-server/internal/httpapi"
 	"github.com/echo-leaf/echo-leaf-starrail-universal-server/internal/instance"
 	"github.com/echo-leaf/echo-leaf-starrail-universal-server/internal/store"
@@ -43,6 +44,11 @@ func main() {
 	instances, err := instance.NewRepository(profiles)
 	if err != nil {
 		logger.Error("initialize instance repository", "error", err)
+		os.Exit(1)
+	}
+	engineProfiles, err := engineprofile.NewRepository(profiles)
+	if err != nil {
+		logger.Error("initialize engine profile repository", "error", err)
 		os.Exit(1)
 	}
 	manifest, err := versioning.Load(manifestPath)
@@ -88,7 +94,7 @@ func main() {
 
 	server := &http.Server{
 		Addr:              addr,
-		Handler:           httpapi.NewWithInstances(profiles, manifest, engine, controlToken, instances),
+		Handler:           httpapi.NewWithRepositories(profiles, manifest, engine, controlToken, instances, engineProfiles),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
