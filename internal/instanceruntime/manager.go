@@ -1,0 +1,217 @@
+// Package instanceruntime coordinates independent engine processes for instances.
+package instanceruntime
+
+import (
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/echo-leaf/echo-leaf-starrail-universal-server/internal/engineprofile"
+	"github.com/echo-leaf/echo-leaf-starrail-universal-server/internal/instance"
+	"github.com/echo-leaf/echo-leaf-starrail-universal-server/internal/supervisor"
+)
+
+var (
+	ErrAlreadyManaged = errors.New("instance already has a managed process")
+	ErrNotManaged     = errors.New("instance has no process managed by this SUS process")
+	ErrUnsafePath     = errors.New("engine profile path escapes its installation root")
+)
+
+type process interface {
+	Start() error
+	Stop(time.Duration) error
+	Snapshot() supervisor.Snapshot
+}
+
+type processFactory func(supervisor.Config) (process, error)
+
+// Manager owns one process manager per instance for the lifetime of this SUS process.
+// It never attaches to a PID recovered from persistent metadata.
+type Manager struct {
+	mu        sync.Mutex
+	instances *instance.Repository
+	profiles  *engineprofile.Repository
+	root      string
+	processes map[string]process
+	newProcess processFactory
+}
+
+func New(instances *instance.Repository, profiles *engineprofile.Repository, root string) (*Manager, error) {
+	if instances == nil || profiles == nil {
+		return nil, errors.New("instance and engine profile repositories are required")
+	}
+	if strings.TrimSpace(root) == "" {
+		return nil, errors.New("engine installation root is required")
+	}
+	absolute, err := filepath.Abs(root)
+	if err != nil {
+		return nil, fmt.Errorf("resolve engine installation root: %w", err)
+	}
+	info, err := os.Stat(absolute)
+	if err != nil {
+		return nil, fmt.Errorf("stat engine installation root: %w", err)
+	}
+	if !info.IsDir() {
+		return nil, errors.New("engine installation root must be a directory")
+	}
+	absolute, err = filepath.EvalSymlinks(absolute)
+	if err != nil {
+		return nil, fmt.Errorf("resolve engine installation root symlinks: %w", err)
+	}
+	return &Manager{
+		instances: instances,
+		profiles: profiles,
+		root: absolute,
+		processes: make(map[string]process),
+		newProcess: func(config supervisor.Config) (process, error) {
+			return supervisor.New(config)
+		},
+	}, nil
+}
+
+// Start starts the configured executable for one instance. The executable must
+// already be installed beneath root/<profile-id>; this method never downloads,
+// extracts, or installs artifacts.
+func (m *Manager) Start(id string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	if _, exists := m.processes[id]; exists {
+		return ErrAlreadyManaged
+	}
+	record, err := m.instances.Get(id)
+	if err != nil {
+		return fmt.Errorf("load instance: %w", err)
+	}
+	profile, err := m.profiles.Get(record.ProfileID)
+	if err != nil {
+		return fmt.Errorf("load engine profile: %w", err)
+	}
+	config, err := m.resolveConfig(profile)
+	if err != nil {
+		_, _ = m.instances.SetObserved(id, instance.StateCrashed, err.Error())
+		return err
+	}
+
+	if _, err := m.instances.SetDesired(id, instance.DesiredRunning); err != nil {
+		return fmt.Errorf("set desired state: %w", err)
+	}
+	if _, err := m.instances.SetObserved(id, instance.StateStarting, ""); err != nil {
+		return fmt.Errorf("mark instance starting: %w", err)
+	}
+	proc, err := m.newProcess(config)
+	if err != nil {
+		_, _ = m.instances.SetObserved(id, instance.StateCrashed, err.Error())
+		return fmt.Errorf("configure instance process: %w", err)
+	}
+	if err := proc.Start(); err != nil {
+		_, _ = m.instances.SetObserved(id, instance.StateCrashed, err.Error())
+		return fmt.Errorf("start instance process: %w", err)
+	}
+	m.processes[id] = proc
+	if _, err := m.instances.SetObserved(id, instance.StateRunning, ""); err != nil {
+		_ = proc.Stop(5 * time.Second)
+		delete(m.processes, id)
+		_, _ = m.instances.SetObserved(id, instance.StateCrashed, err.Error())
+		return fmt.Errorf("record running instance: %w", err)
+	}
+	return nil
+}
+
+// Stop stops only a process started by this Manager. It never signals a PID
+// loaded from disk or discovered outside this process.
+func (m *Manager) Stop(id string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	record, err := m.instances.Get(id)
+	if err != nil {
+		return fmt.Errorf("load instance: %w", err)
+	}
+	proc, exists := m.processes[id]
+	if !exists {
+		if record.Observed == instance.StateCreated || record.Observed == instance.StateStopped ||
+			record.Observed == instance.StateCrashed || record.Observed == instance.StateRecoveryRequired ||
+			record.Observed == instance.StateOrphaned {
+			_, err := m.instances.SetDesired(id, instance.DesiredStopped)
+			return err
+		}
+		return ErrNotManaged
+	}
+	if _, err := m.instances.SetDesired(id, instance.DesiredStopped); err != nil {
+		return fmt.Errorf("set desired state: %w", err)
+	}
+	if _, err := m.instances.SetObserved(id, instance.StateStopping, ""); err != nil {
+		return fmt.Errorf("mark instance stopping: %w", err)
+	}
+	stopErr := proc.Stop(5 * time.Second)
+	delete(m.processes, id)
+	lastError := ""
+	if stopErr != nil {
+		lastError = stopErr.Error()
+	}
+	if _, err := m.instances.SetObserved(id, instance.StateStopped, lastError); err != nil {
+		return fmt.Errorf("record stopped instance: %w", err)
+	}
+	if stopErr != nil {
+		return fmt.Errorf("stop instance process: %w", stopErr)
+	}
+	return nil
+}
+
+func (m *Manager) Snapshot(id string) (supervisor.Snapshot, error) {
+	m.mu.Lock()
+	proc, exists := m.processes[id]
+	m.mu.Unlock()
+	if !exists {
+		return supervisor.Snapshot{}, ErrNotManaged
+	}
+	return proc.Snapshot(), nil
+}
+
+func (m *Manager) resolveConfig(profile engineprofile.Profile) (supervisor.Config, error) {
+	profileRoot, err := safePath(m.root, filepath.Join(m.root, profile.ID))
+	if err != nil {
+		return supervisor.Config{}, err
+	}
+	executablePath := filepath.FromSlash(profile.Launch.Executable)
+	if filepath.IsAbs(executablePath) {
+		return supervisor.Config{}, errors.New("absolute launch executable paths are not permitted by the instance runtime")
+	}
+	executable, err := safePath(profileRoot, filepath.Join(profileRoot, executablePath))
+	if err != nil {
+		return supervisor.Config{}, fmt.Errorf("resolve launch executable: %w", err)
+	}
+	workingDir := profileRoot
+	if profile.Launch.WorkingDir != "" {
+		workingDir, err = safePath(profileRoot, filepath.Join(profileRoot, filepath.FromSlash(profile.Launch.WorkingDir)))
+		if err != nil {
+			return supervisor.Config{}, fmt.Errorf("resolve launch working directory: %w", err)
+		}
+	}
+	return supervisor.Config{
+		Executable: executable,
+		Args: append([]string(nil), profile.Launch.Args...),
+		Dir: workingDir,
+	}, nil
+}
+
+func safePath(root, candidate string) (string, error) {
+	resolvedRoot, err := filepath.EvalSymlinks(root)
+	if err != nil {
+		return "", fmt.Errorf("resolve root: %w", err)
+	}
+	resolved, err := filepath.EvalSymlinks(candidate)
+	if err != nil {
+		return "", fmt.Errorf("resolve candidate: %w", err)
+	}
+	relative, err := filepath.Rel(resolvedRoot, resolved)
+	if err != nil || relative == "." || relative == ".." || strings.HasPrefix(relative, ".."+string(filepath.Separator)) {
+		return "", ErrUnsafePath
+	}
+	return resolved, nil
+}
