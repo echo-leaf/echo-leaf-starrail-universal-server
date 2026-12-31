@@ -433,6 +433,16 @@ func (m *Manager) resolveConfig(profile engineprofile.Profile) (supervisor.Confi
 	if err != nil {
 		return supervisor.Config{}, fmt.Errorf("resolve launch executable: %w", err)
 	}
+	executableInfo, err := os.Stat(executable)
+	if err != nil {
+		return supervisor.Config{}, fmt.Errorf("inspect launch executable: %w", err)
+	}
+	if !executableInfo.Mode().IsRegular() {
+		return supervisor.Config{}, errors.New("launch executable must be a regular file")
+	}
+	if executableInfo.Mode().Perm()&0o111 == 0 {
+		return supervisor.Config{}, errors.New("launch executable lacks execute permission; grant execute permission to the installed engine binary")
+	}
 	workingDir := profileRoot
 	if profile.Launch.WorkingDir != "" {
 		workingDir, err = safePath(profileRoot, filepath.Join(profileRoot, filepath.FromSlash(profile.Launch.WorkingDir)))
