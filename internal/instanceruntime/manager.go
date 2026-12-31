@@ -203,7 +203,6 @@ func (m *Manager) Stop(id string) error {
 	return nil
 }
 
-
 func waitForReadiness(readiness engineprofile.Readiness, proc process) error {
 	timeout := time.Duration(readiness.TimeoutSeconds) * time.Second
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
