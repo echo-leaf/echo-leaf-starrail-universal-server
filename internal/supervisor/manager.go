@@ -126,6 +126,16 @@ func (m *Manager) Start() error {
 	return nil
 }
 
+
+// Done returns a channel closed after the managed process exits and Wait has
+// recorded its exit status. The channel is stable for the lifetime of one run.
+func (m *Manager) Done() <-chan struct{} {
+	m.mu.Lock()
+	done := m.done
+	m.mu.Unlock()
+	return done
+}
+
 func validEnvironmentKey(key string) bool {
 	if key == "" {
 		return false
