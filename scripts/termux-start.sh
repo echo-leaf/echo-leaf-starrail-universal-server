@@ -26,6 +26,7 @@ if [[ -z "${SUS_CONTROL_TOKEN:-}" ]]; then
     od -An -N32 -tx1 /dev/urandom | tr -d ' \n' > "$TOKEN_FILE"
   fi
   SUS_CONTROL_TOKEN="$(cat "$TOKEN_FILE")"
+  chmod 600 "$TOKEN_FILE"
 fi
 if [[ ${#SUS_CONTROL_TOKEN} -lt 32 ]]; then
   echo "SUS_CONTROL_TOKEN must contain at least 32 characters." >&2
