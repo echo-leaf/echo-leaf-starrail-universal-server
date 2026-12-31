@@ -2,9 +2,9 @@ package runtimeinfo
 
 import (
 	"os"
+	"path/filepath"
 	"runtime"
 	"strings"
-	"path/filepath"
 )
 
 // Info describes the process target without exposing environment values or paths.
@@ -47,7 +47,15 @@ func Detect() Info {
 		dataDir = "data"
 	}
 	storage, _ := detectStorage(filepath.Clean(dataDir))
-	return Info{GOOS: runtime.GOOS, GOARCH: runtime.GOARCH, Class: class, Termux: termux, PRootHint: prootHint, Limitations: limitations, Storage: storage}
+	return Info{
+		GOOS:        runtime.GOOS,
+		GOARCH:      runtime.GOARCH,
+		Class:       class,
+		Termux:      termux,
+		PRootHint:   prootHint,
+		Limitations: limitations,
+		Storage:     storage,
+	}
 }
 
 func hasAnyEnv(names ...string) bool {
