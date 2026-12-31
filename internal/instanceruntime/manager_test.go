@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -172,6 +173,55 @@ func TestTCPReadinessProbeConnectsToConfiguredEndpoint(t *testing.T) {
 	defer cancel()
 	if err := probeReadiness(ctx, readiness, fake); err != nil {
 		t.Fatalf("TCP readiness probe failed: %v", err)
+	}
+}
+
+func TestManagerContinuouslyReconcilesReadinessHealth(t *testing.T) {
+	var healthy atomic.Bool
+	healthy.Store(true)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		if !healthy.Load() {
+			http.Error(w, "unhealthy", http.StatusServiceUnavailable)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	defer server.Close()
+
+	readiness := engineprofile.Readiness{
+		Kind: "http", Address: server.Listener.Addr().String(), Path: "/health", TimeoutSeconds: 2,
+	}
+	manager, instances, _, _ := setupRuntime(t, readiness)
+	manager.healthInterval = 10 * time.Millisecond
+	fake := &fakeProcess{}
+	manager.newProcess = func(supervisor.Config) (process, error) { return fake, nil }
+	if err := manager.Start("world-1"); err != nil {
+		t.Fatalf("initial readiness: %v", err)
+	}
+
+	waitForObserved := func(want instance.ObservedState) {
+		t.Helper()
+		deadline := time.Now().Add(2 * time.Second)
+		for time.Now().Before(deadline) {
+			record, err := instances.Get("world-1")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if record.Observed == want {
+				return
+			}
+			time.Sleep(5 * time.Millisecond)
+		}
+		record, _ := instances.Get("world-1")
+		t.Fatalf("observed state=%s, want %s", record.Observed, want)
+	}
+
+	healthy.Store(false)
+	waitForObserved(instance.StateUnhealthy)
+	healthy.Store(true)
+	waitForObserved(instance.StateRunning)
+	if err := manager.Stop("world-1"); err != nil {
+		t.Fatal(err)
 	}
 }
 
