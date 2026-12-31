@@ -20,7 +20,6 @@ func TestIsLoopbackAddress(t *testing.T) {
 	}
 }
 
-
 func TestCheckWritableDirectory(t *testing.T) {
 	dir := t.TempDir()
 	if err := checkWritableDirectory(dir); err != nil {
