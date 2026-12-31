@@ -1,5 +1,6 @@
 #!/data/data/com.termux/files/usr/bin/bash
 set -euo pipefail
+umask 077
 
 SUS_HOME="${SUS_HOME:-$HOME/sus}"
 SUS_BIN="${SUS_BIN:-$SUS_HOME/sus-server}"
