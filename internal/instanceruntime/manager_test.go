@@ -14,9 +14,9 @@ import (
 )
 
 type fakeProcess struct {
-	running bool
+	running  bool
 	startErr error
-	stopErr error
+	stopErr  error
 }
 
 func (p *fakeProcess) Start() error {
@@ -61,14 +61,14 @@ func setupRuntime(t *testing.T) (*Manager, *instance.Repository, *engineprofile.
 	}
 	profile := engineprofile.Profile{
 		SchemaVersion: 1,
-		ID: "demo-engine",
-		Version: "1.0.0",
-		License: "MIT",
-		Runtime: engineprofile.Runtime{GOOS: []string{"android"}, GOARCH: []string{"arm64"}},
-		Artifact: engineprofile.Artifact{URL: "https://example.org/engine.tar.gz", Revision: "v1.0.0", SHA256: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},
-		Launch: engineprofile.Launch{Executable: "engine"},
-		Readiness: engineprofile.Readiness{Kind: "process", TimeoutSeconds: 10},
-		Stop: engineprofile.StopPolicy{TimeoutSeconds: 10},
+		ID:            "demo-engine",
+		Version:       "1.0.0",
+		License:       "MIT",
+		Runtime:       engineprofile.Runtime{GOOS: []string{"android"}, GOARCH: []string{"arm64"}},
+		Artifact:      engineprofile.Artifact{URL: "https://example.org/engine.tar.gz", Revision: "v1.0.0", SHA256: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},
+		Launch:        engineprofile.Launch{Executable: "engine"},
+		Readiness:     engineprofile.Readiness{Kind: "process", TimeoutSeconds: 10},
+		Stop:          engineprofile.StopPolicy{TimeoutSeconds: 10},
 	}
 	if _, err := profiles.Create(profile); err != nil {
 		t.Fatal(err)
