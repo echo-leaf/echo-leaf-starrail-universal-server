@@ -10,6 +10,7 @@ import (
 	"strings"
 	"unicode"
 
+	"github.com/echo-leaf/echo-leaf-starrail-universal-server/internal/engineprofile"
 	"github.com/echo-leaf/echo-leaf-starrail-universal-server/internal/instance"
 	"github.com/echo-leaf/echo-leaf-starrail-universal-server/internal/player"
 	"github.com/echo-leaf/echo-leaf-starrail-universal-server/internal/runtimeinfo"
@@ -25,6 +26,7 @@ type Server struct {
 	manifest     versioning.Manifest
 	engine       *supervisor.Manager
 	instances    *instance.Repository
+	engineProfiles *engineprofile.Repository
 	controlToken string
 	mux          *http.ServeMux
 }
@@ -38,7 +40,11 @@ func NewWithEngine(profiles store.Profiles, manifest versioning.Manifest, engine
 }
 
 func NewWithInstances(profiles store.Profiles, manifest versioning.Manifest, engine *supervisor.Manager, token string, instances *instance.Repository) http.Handler {
-	s := &Server{profiles: profiles, manifest: manifest, engine: engine, instances: instances, controlToken: token, mux: http.NewServeMux()}
+	return NewWithRepositories(profiles, manifest, engine, token, instances, nil)
+}
+
+func NewWithRepositories(profiles store.Profiles, manifest versioning.Manifest, engine *supervisor.Manager, token string, instances *instance.Repository, engineProfiles *engineprofile.Repository) http.Handler {
+	s := &Server{profiles: profiles, manifest: manifest, engine: engine, instances: instances, engineProfiles: engineProfiles, controlToken: token, mux: http.NewServeMux()}
 	s.routes()
 	return withRequestLogging(withPanicRecovery(withRequestID(s.mux)))
 }
@@ -56,6 +62,9 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("POST /api/instances", s.createInstance)
 	s.mux.HandleFunc("GET /api/instances/{id}", s.getInstance)
 	s.mux.HandleFunc("PUT /api/instances/{id}/desired", s.setInstanceDesired)
+	s.mux.HandleFunc("GET /api/engine-profiles", s.listEngineProfiles)
+	s.mux.HandleFunc("POST /api/engine-profiles", s.createEngineProfile)
+	s.mux.HandleFunc("GET /api/engine-profiles/{id}", s.getEngineProfile)
 	s.mux.HandleFunc("POST /api/profiles", s.createProfile)
 	s.mux.HandleFunc("GET /api/profiles/{id}", s.getProfile)
 	s.mux.HandleFunc("PUT /api/player-profiles/{id}", s.putPlayerProfile)
