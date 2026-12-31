@@ -20,14 +20,14 @@ fi
 mkdir -p "$SUS_DATA_DIR" "$SUS_ENGINE_ROOT" "$LOG_DIR"
 chmod 700 "$SUS_HOME" "$SUS_DATA_DIR" "$SUS_ENGINE_ROOT" "$LOG_DIR"
 
-if [[ -z "\${SUS_CONTROL_TOKEN:-}" ]]; then
+if [[ -z "${SUS_CONTROL_TOKEN:-}" ]]; then
   if [[ ! -s "$TOKEN_FILE" ]]; then
     umask 077
     od -An -N32 -tx1 /dev/urandom | tr -d ' \n' > "$TOKEN_FILE"
   fi
   SUS_CONTROL_TOKEN="$(cat "$TOKEN_FILE")"
 fi
-if [[ \${#SUS_CONTROL_TOKEN} -lt 32 ]]; then
+if [[ ${#SUS_CONTROL_TOKEN} -lt 32 ]]; then
   echo "SUS_CONTROL_TOKEN must contain at least 32 characters." >&2
   exit 1
 fi
@@ -69,7 +69,7 @@ for _ in {1..20}; do
   fi
   if curl --silent --fail "http://$SUS_ADDR/health" >/dev/null; then
     echo "SUS is ready (PID $pid)."
-    echo "Health: http://127.0.0.1:8787/health"
+    echo "Health: http://$SUS_ADDR/health"
     echo "Log: $LOG_FILE"
     echo "Control token saved at: $TOKEN_FILE (keep it private)."
     exit 0
