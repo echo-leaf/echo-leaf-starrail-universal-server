@@ -186,6 +186,8 @@ func (s *Server) instanceRuntimeStatus(w http.ResponseWriter, r *http.Request) {
 
 func writeInstanceRuntimeError(w http.ResponseWriter, err error) {
 	switch {
+	case errors.Is(err, store.ErrCommitUncertain):
+		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "runtime state commit durability is uncertain; query this instance by ID before retrying"})
 	case errors.Is(err, instance.ErrNotFound):
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": "instance not found"})
 	case errors.Is(err, instanceruntime.ErrAlreadyManaged):
