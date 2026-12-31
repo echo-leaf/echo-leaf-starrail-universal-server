@@ -336,7 +336,10 @@ func TestJSONPutReportsCommitUncertainAfterRename(t *testing.T) {
 		t.Fatal(err)
 	}
 	got, ok, err = reloaded.Get("p1")
-	if err != nil || !ok || string(got) != `{"version":2}` {
+	var onDisk struct {
+		Version int `json:"version"`
+	}
+	if err != nil || !ok || json.Unmarshal(got, &onDisk) != nil || onDisk.Version != 2 {
 		t.Fatalf("on-disk value = %s, ok=%v, err=%v", got, ok, err)
 	}
 }
