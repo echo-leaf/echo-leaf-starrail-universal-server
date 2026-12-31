@@ -147,7 +147,7 @@ func TestNoopUpdatesDoNotAdvanceRevision(t *testing.T) {
 
 func TestMarkForRecoveryPreservesDesiredState(t *testing.T) {
 	repository, _ := newTestRepository(t)
-	for _, id := range []string{"running", "starting", "stopping", "stopped"} {
+	for _, id := range []string{"running", "starting", "stopping", "unhealthy", "stopped"} {
 		if _, err := repository.Create(id, id, "demo"); err != nil {
 			t.Fatal(err)
 		}
@@ -173,6 +173,15 @@ func TestMarkForRecoveryPreservesDesiredState(t *testing.T) {
 	if _, err := repository.SetObserved("stopping", StateStopping, ""); err != nil {
 		t.Fatal(err)
 	}
+	if _, err := repository.SetObserved("unhealthy", StateStarting, ""); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := repository.SetObserved("unhealthy", StateRunning, ""); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := repository.SetObserved("unhealthy", StateUnhealthy, ""); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := repository.SetObserved("stopped", StateStarting, ""); err != nil {
 		t.Fatal(err)
 	}
@@ -187,10 +196,10 @@ func TestMarkForRecoveryPreservesDesiredState(t *testing.T) {
 	}
 
 	changed, err := repository.MarkForRecovery()
-	if err != nil || changed != 3 {
-		t.Fatalf("MarkForRecovery() = %d, %v; want 3, nil", changed, err)
+	if err != nil || changed != 4 {
+		t.Fatalf("MarkForRecovery() = %d, %v; want 4, nil", changed, err)
 	}
-	for _, id := range []string{"running", "starting", "stopping"} {
+	for _, id := range []string{"running", "starting", "stopping", "unhealthy"} {
 		record, err := repository.Get(id)
 		if err != nil {
 			t.Fatal(err)
