@@ -377,4 +377,3 @@ func TestListRejectsUnexpectedStorageKeys(t *testing.T) {
 		t.Fatalf("List() error = %v, want ErrInvalidRecord", err)
 	}
 }
-
