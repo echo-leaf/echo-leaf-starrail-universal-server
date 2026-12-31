@@ -48,10 +48,15 @@ grep -q "not running" "$TMP/stop-stale.out" || fail "stop helper did not report 
 # the exact child launched by this helper is still alive after the HTTP check.
 FAKE_BIN_DIR="$TMP/fake-bin"
 mkdir -p "$FAKE_BIN_DIR"
-cat > "$SUS_BIN" <<'EOF'
-#!/usr/bin/env bash
-exec -a "$0" /bin/sleep 1
+cat > "$TMP/fake-sus.c" <<'EOF'
+#include <unistd.h>
+int main(void) {
+  sleep(1);
+  return 0;
+}
 EOF
+command -v cc >/dev/null 2>&1 || fail "C compiler is required for the process-identity regression test"
+cc "$TMP/fake-sus.c" -o "$SUS_BIN"
 chmod 700 "$SUS_BIN"
 cat > "$FAKE_BIN_DIR/curl" <<'EOF'
 #!/usr/bin/env sh
@@ -62,7 +67,7 @@ chmod 700 "$FAKE_BIN_DIR/curl"
 if HOME="$HOME" SUS_HOME="$SUS_HOME" SUS_BIN="$SUS_BIN" PATH="$FAKE_BIN_DIR:$PATH" bash "$ROOT/scripts/termux-start.sh" >"$TMP/start-false-health.out" 2>&1; then
   fail "start helper reported ready after its launched process exited"
 fi
-grep -q "launched SUS process exited or changed identity" "$TMP/start-false-health.out" || fail "start helper did not reject an unrelated healthy endpoint"
+grep -q "launched SUS process exited or changed identity" "$TMP/start-false-health.out" || { cat "$TMP/start-false-health.out" >&2; fail "start helper did not reject an unrelated healthy endpoint"; }
 [[ ! -e "$SUS_HOME/sus.pid" ]] || fail "start helper retained PID file for an exited child"
 
 echo "Termux helper lifecycle safety tests passed."
