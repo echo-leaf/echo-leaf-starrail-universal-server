@@ -11,6 +11,17 @@ import (
 	"sync"
 )
 
+var ErrCommitUncertain = errors.New("store commit completed but directory durability is uncertain")
+
+var syncDirectoryFn = syncDirectory
+
+func syncDirectory(path string) error {
+	dir, err := os.Open(path)
+	if err != nil { return err }
+	defer dir.Close()
+	return dir.Sync()
+}
+
 type Profiles interface {
 	Get(id string) (json.RawMessage, bool, error)
 	Put(id string, value json.RawMessage) error
@@ -179,13 +190,8 @@ func writeAtomicFile(path string, raw []byte, pattern string) (bool, error) {
 	if err := os.Rename(tmpPath, path); err != nil {
 		return false, err
 	}
-	dir, err := os.Open(dirPath)
-	if err != nil {
-		return true, fmt.Errorf("open profile directory for sync: %w", err)
-	}
-	defer dir.Close()
-	if err := dir.Sync(); err != nil {
-		return true, fmt.Errorf("sync profile directory: %w", err)
+	if err := syncDirectoryFn(dirPath); err != nil {
+		return true, fmt.Errorf("%w: sync profile directory: %v", ErrCommitUncertain, err)
 	}
 	return true, nil
 }
