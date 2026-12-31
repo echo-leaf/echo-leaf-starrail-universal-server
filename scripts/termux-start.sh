@@ -20,6 +20,7 @@ fi
 mkdir -p "$SUS_DATA_DIR" "$SUS_ENGINE_ROOT" "$LOG_DIR"
 chmod 700 "$SUS_HOME" "$SUS_DATA_DIR" "$SUS_ENGINE_ROOT" "$LOG_DIR"
 
+TOKEN_NOTE="provided through SUS_CONTROL_TOKEN environment"
 if [[ -z "${SUS_CONTROL_TOKEN:-}" ]]; then
   if [[ ! -s "$TOKEN_FILE" ]]; then
     umask 077
@@ -27,6 +28,7 @@ if [[ -z "${SUS_CONTROL_TOKEN:-}" ]]; then
   fi
   SUS_CONTROL_TOKEN="$(cat "$TOKEN_FILE")"
   chmod 600 "$TOKEN_FILE"
+  TOKEN_NOTE="saved at $TOKEN_FILE (keep it private)"
 fi
 if [[ ${#SUS_CONTROL_TOKEN} -lt 32 ]]; then
   echo "SUS_CONTROL_TOKEN must contain at least 32 characters." >&2
@@ -36,6 +38,12 @@ fi
 if ! command -v curl >/dev/null 2>&1; then
   echo "curl is required for the local health check. Install it with: pkg install curl" >&2
   exit 1
+fi
+
+if command -v termux-wake-lock >/dev/null 2>&1; then
+  termux-wake-lock || echo "Warning: could not acquire Termux wake lock." >&2
+else
+  echo "Optional: install Termux:API and run termux-wake-lock to reduce CPU sleep." >&2
 fi
 
 if [[ -f "$PID_FILE" ]]; then
@@ -48,12 +56,6 @@ if [[ -f "$PID_FILE" ]]; then
     fi
   fi
   rm -f "$PID_FILE"
-fi
-
-if command -v termux-wake-lock >/dev/null 2>&1; then
-  termux-wake-lock || echo "Warning: could not acquire Termux wake lock." >&2
-else
-  echo "Optional: install Termux:API and run termux-wake-lock to reduce CPU sleep." >&2
 fi
 
 nohup env SUS_ADDR="$SUS_ADDR" SUS_DATA_DIR="$SUS_DATA_DIR" SUS_ENGINE_ROOT="$SUS_ENGINE_ROOT" SUS_CONTROL_TOKEN="$SUS_CONTROL_TOKEN" "$SUS_BIN" >>"$LOG_FILE" 2>&1 </dev/null &
@@ -72,7 +74,7 @@ for _ in {1..20}; do
     echo "SUS is ready (PID $pid)."
     echo "Health: http://$SUS_ADDR/health"
     echo "Log: $LOG_FILE"
-    echo "Control token saved at: $TOKEN_FILE (keep it private)."
+    echo "Control token: $TOKEN_NOTE."
     exit 0
   fi
   sleep 0.5
