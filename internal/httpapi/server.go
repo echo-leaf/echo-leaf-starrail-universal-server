@@ -22,13 +22,13 @@ import (
 const maxJSONBodyBytes = 1 << 20
 
 type Server struct {
-	profiles     store.Profiles
-	manifest     versioning.Manifest
-	engine       *supervisor.Manager
-	instances    *instance.Repository
+	profiles       store.Profiles
+	manifest       versioning.Manifest
+	engine         *supervisor.Manager
+	instances      *instance.Repository
 	engineProfiles *engineprofile.Repository
-	controlToken string
-	mux          *http.ServeMux
+	controlToken   string
+	mux            *http.ServeMux
 }
 
 func New(profiles store.Profiles, manifest versioning.Manifest) http.Handler {
