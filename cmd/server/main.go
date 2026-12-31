@@ -44,7 +44,8 @@ func main() {
 	if err != nil {
 		logger.Error("initialize instance repository", "error", err)
 		os.Exit(1)
-	}	manifest, err := versioning.Load(manifestPath)
+	}
+	manifest, err := versioning.Load(manifestPath)
 	if err != nil {
 		logger.Error("load version manifest", "error", err)
 		os.Exit(1)
