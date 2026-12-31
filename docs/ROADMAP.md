@@ -39,7 +39,8 @@ The roadmap is mobile-host-first and evidence-based. SUS is a hosting/control pl
 - [x] Merge child environment overrides deterministically; validate environment keys and executable permissions; copy caller-owned argument/environment slices.
 - [x] Add an independent loopback demo engine and health endpoint for end-to-end process-hosting smoke tests.
 - [x] Wire supervisor to bearer-token-protected local status/start/stop/restart routes (requires a 32+ character secret; loopback bind remains enforced).
-- [x] Add writable-data-directory preflight, Android ABI mapping, Go runtime diagnostics, and actionable executable-permission checks. Free-space reporting remains pending.
+- [x] Add writable-data-directory preflight, Android ABI mapping, Go runtime diagnostics, filesystem capacity reporting, a non-fatal low-space startup warning, and actionable executable-permission checks.
+- [x] Add host-side lifecycle safety tests for Termux helper lock contention, PID identity mismatch, and stale PID cleanup; run them in CI.
 - [x] Close all manager-owned instance processes on SUS shutdown; reject starts after runtime closure and cover the lifecycle with tests.
 - [x] Keep readiness probes outside the manager lock; cancel pending startup immediately on stop/shutdown and cover the race with tests.
 - [x] Reject engine binaries without execute permission before process creation, with an actionable Android/Termux diagnostic.
