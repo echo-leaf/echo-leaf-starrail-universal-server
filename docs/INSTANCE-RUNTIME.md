@@ -36,6 +36,10 @@ The manager only stops processes it started in the current SUS process. It never
 
 The current implementation updates observed state when start/stop operations complete. Unexpected process exits are monitored while the SUS process remains alive. If an instance still desires `running` but its child exits, SUS records `crashed` with the process error or exit code. An intentional stop is not classified as a crash. The runtime rechecks the same readiness condition every 10 seconds while desired state remains `running`. A failed probe changes `running` to `unhealthy`; a later successful probe restores `running`. An exited child changes the state to `crashed`. These checks do not restart processes automatically; crash-loop limits, restart policy, and Android boot integration remain future work. The process registry is in memory and does not survive SUS restart. When SUS shuts down, the runtime manager first rejects new starts, then stops every process it owns in stable instance-ID order and reports any stop failures. This applies to both signal-driven graceful shutdown and an unexpected HTTP-server exit. It never attaches to or signals recovered PIDs.
 
+## Android startup diagnostics
+
+At startup, SUS logs its Go OS/architecture, Go version, and mapped Android ABI (`arm64-v8a`, `armeabi-v7a`, `x86`, or `x86_64`). It also performs a temporary create/close/delete check in `SUS_DATA_DIR` before opening persistent stores. If the directory is not writable, startup stops with a message recommending a Termux-private writable path instead of failing later during state persistence.
+
 ## Android limitations
 
 The runtime uses Go's standard `os/exec` process model. Successful cross-compilation does not prove that every engine executable or Android device environment supports process launching, signals, filesystem permissions, or long-running background operation. Android/Termux device testing is still required.
