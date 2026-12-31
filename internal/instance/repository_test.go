@@ -390,3 +390,69 @@ func TestListRejectsUnexpectedStorageKeys(t *testing.T) {
 		t.Fatalf("List() error = %v, want ErrInvalidRecord", err)
 	}
 }
+
+type failingPutProfiles struct {
+	*memoryProfiles
+	failKey string
+}
+
+func (m *failingPutProfiles) Put(id string, raw json.RawMessage) error {
+	if id == m.failKey {
+		return errors.New("simulated durable write failure")
+	}
+	return m.memoryProfiles.Put(id, raw)
+}
+
+func TestMarkForRecoveryCanResumeAfterPartialWriteFailure(t *testing.T) {
+	base := newMemoryProfiles()
+	profiles := &failingPutProfiles{memoryProfiles: base}
+	repository, err := NewRepository(profiles)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []string{"a", "b", "c"} {
+		if _, err := repository.Create(id, id, "demo"); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := repository.SetObserved(id, StateStarting, ""); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := repository.SetObserved(id, StateRunning, ""); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	profiles.failKey = keyPrefix + "b"
+	changed, err := repository.MarkForRecovery()
+	if err == nil || changed != 1 {
+		t.Fatalf("first MarkForRecovery() = %d, %v; want one committed record and an error", changed, err)
+	}
+	for _, id := range []string{"a", "b", "c"} {
+		record, err := repository.Get(id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := StateRunning
+		if id == "a" {
+			want = StateRecoveryRequired
+		}
+		if record.Observed != want {
+			t.Fatalf("%s observed state = %q, want %q", id, record.Observed, want)
+		}
+	}
+
+	profiles.failKey = ""
+	changed, err = repository.MarkForRecovery()
+	if err != nil || changed != 2 {
+		t.Fatalf("retry MarkForRecovery() = %d, %v; want two remaining records, nil", changed, err)
+	}
+	for _, id := range []string{"a", "b", "c"} {
+		record, err := repository.Get(id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if record.Observed != StateRecoveryRequired {
+			t.Fatalf("%s was not recovered after retry: %#v", id, record)
+		}
+	}
+}
