@@ -307,7 +307,9 @@ func TestJSONPutReportsCommitUncertainAfterRename(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := s.Put("p1", json.RawMessage(`{"version":1}`)); err != nil { t.Fatal(err) }
+	if err := s.Put("p1", json.RawMessage(`{"version":1}`)); err != nil {
+		t.Fatal(err)
+	}
 
 	originalSync := syncDirectoryFn
 	defer func() { syncDirectoryFn = originalSync }()
@@ -332,7 +334,9 @@ func TestJSONPutReportsCommitUncertainAfterRename(t *testing.T) {
 		t.Fatalf("in-memory value = %s, ok=%v, err=%v", got, ok, err)
 	}
 	reloaded, err := NewJSON(path)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	got, ok, err = reloaded.Get("p1")
 	if err != nil || !ok || string(got) != `{"version":2}` {
 		t.Fatalf("on-disk value = %s, ok=%v, err=%v", got, ok, err)
