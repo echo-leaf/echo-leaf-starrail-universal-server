@@ -6,6 +6,7 @@ import (
 
 	"github.com/echo-leaf/echo-leaf-starrail-universal-server/internal/engineprofile"
 	"github.com/echo-leaf/echo-leaf-starrail-universal-server/internal/instance"
+	"github.com/echo-leaf/echo-leaf-starrail-universal-server/internal/instanceruntime"
 )
 
 func (s *Server) instanceRepositoryAvailable(w http.ResponseWriter) bool {
@@ -122,5 +123,75 @@ func writeInstanceError(w http.ResponseWriter, err error) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
 	default:
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "instance operation failed"})
+	}
+}
+
+func (s *Server) instanceRuntimeAvailable(w http.ResponseWriter) bool {
+	if s.instanceRuntime == nil {
+		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "per-instance runtime is not configured; set SUS_ENGINE_ROOT"})
+		return false
+	}
+	return true
+}
+
+func (s *Server) startInstance(w http.ResponseWriter, r *http.Request) {
+	if !s.authorizeControl(w, r) || !s.instanceRepositoryAvailable(w) || !s.instanceRuntimeAvailable(w) {
+		return
+	}
+	id := r.PathValue("id")
+	if err := s.instanceRuntime.Start(id); err != nil {
+		writeInstanceRuntimeError(w, err)
+		return
+	}
+	record, err := s.instances.Get(id)
+	if err != nil {
+		writeInstanceError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"instance": record, "started": true})
+}
+
+func (s *Server) stopInstance(w http.ResponseWriter, r *http.Request) {
+	if !s.authorizeControl(w, r) || !s.instanceRepositoryAvailable(w) || !s.instanceRuntimeAvailable(w) {
+		return
+	}
+	id := r.PathValue("id")
+	if err := s.instanceRuntime.Stop(id); err != nil {
+		writeInstanceRuntimeError(w, err)
+		return
+	}
+	record, err := s.instances.Get(id)
+	if err != nil {
+		writeInstanceError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"instance": record, "stopped": true})
+}
+
+func (s *Server) instanceRuntimeStatus(w http.ResponseWriter, r *http.Request) {
+	if !s.authorizeControl(w, r) || !s.instanceRepositoryAvailable(w) || !s.instanceRuntimeAvailable(w) {
+		return
+	}
+	id := r.PathValue("id")
+	snapshot, err := s.instanceRuntime.Snapshot(id)
+	if err != nil {
+		writeInstanceRuntimeError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, snapshot)
+}
+
+func writeInstanceRuntimeError(w http.ResponseWriter, err error) {
+	switch {
+	case errors.Is(err, instance.ErrNotFound):
+		writeJSON(w, http.StatusNotFound, map[string]string{"error": "instance not found"})
+	case errors.Is(err, instanceruntime.ErrAlreadyManaged):
+		writeJSON(w, http.StatusConflict, map[string]string{"error": "instance process is already managed"})
+	case errors.Is(err, instanceruntime.ErrNotManaged):
+		writeJSON(w, http.StatusConflict, map[string]string{"error": "instance has no process managed by this SUS process"})
+	case errors.Is(err, instanceruntime.ErrUnsafePath):
+		writeJSON(w, http.StatusConflict, map[string]string{"error": "engine executable or working directory is missing or escapes its installation root"})
+	default:
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "instance runtime operation failed: " + err.Error()})
 	}
 }
