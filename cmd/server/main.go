@@ -44,16 +44,7 @@ func main() {
 	if err != nil {
 		logger.Error("initialize instance repository", "error", err)
 		os.Exit(1)
-	}
-	recovered, err := instances.MarkForRecovery()
-	if err != nil {
-		logger.Error("mark instances for startup recovery", "error", err)
-		os.Exit(1)
-	}
-	if recovered > 0 {
-		logger.Warn("instances require explicit runtime reconciliation after restart", "count", recovered)
-	}
-	manifest, err := versioning.Load(manifestPath)
+	}	manifest, err := versioning.Load(manifestPath)
 	if err != nil {
 		logger.Error("load version manifest", "error", err)
 		os.Exit(1)
@@ -83,6 +74,15 @@ func main() {
 			os.Exit(1)
 		}
 		logger.Info("managed engine configured", "executable", enginePath, "args_count", len(args))
+	}
+
+	recovered, err := instances.MarkForRecovery()
+	if err != nil {
+		logger.Error("mark instances for startup recovery", "error", err)
+		os.Exit(1)
+	}
+	if recovered > 0 {
+		logger.Warn("instances require explicit runtime reconciliation after restart", "count", recovered)
 	}
 
 	server := &http.Server{
