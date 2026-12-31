@@ -16,6 +16,7 @@ import (
 	"github.com/echo-leaf/echo-leaf-starrail-universal-server/internal/engineprofile"
 	"github.com/echo-leaf/echo-leaf-starrail-universal-server/internal/httpapi"
 	"github.com/echo-leaf/echo-leaf-starrail-universal-server/internal/instance"
+	"github.com/echo-leaf/echo-leaf-starrail-universal-server/internal/instanceruntime"
 	"github.com/echo-leaf/echo-leaf-starrail-universal-server/internal/store"
 	"github.com/echo-leaf/echo-leaf-starrail-universal-server/internal/supervisor"
 	"github.com/echo-leaf/echo-leaf-starrail-universal-server/internal/versioning"
@@ -50,6 +51,15 @@ func main() {
 	if err != nil {
 		logger.Error("initialize engine profile repository", "error", err)
 		os.Exit(1)
+	}
+	var instanceRuntime *instanceruntime.Manager
+	if engineRoot := os.Getenv("SUS_ENGINE_ROOT"); engineRoot != "" {
+		instanceRuntime, err = instanceruntime.New(instances, engineProfiles, engineRoot)
+		if err != nil {
+			logger.Error("initialize per-instance runtime", "error", err)
+			os.Exit(1)
+		}
+		logger.Info("per-instance runtime configured", "engine_root", engineRoot)
 	}
 	manifest, err := versioning.Load(manifestPath)
 	if err != nil {
@@ -94,7 +104,7 @@ func main() {
 
 	server := &http.Server{
 		Addr:              addr,
-		Handler:           httpapi.NewWithRepositories(profiles, manifest, engine, controlToken, instances, engineProfiles),
+		Handler:           httpapi.NewWithRuntime(profiles, manifest, engine, controlToken, instances, engineProfiles, instanceRuntime),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
