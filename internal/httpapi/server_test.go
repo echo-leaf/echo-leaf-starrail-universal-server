@@ -193,7 +193,6 @@ func TestProfileStoreRestoreRequiresAuthorizationAndConfirmation(t *testing.T) {
 	}
 }
 
-
 type uncertainRestoreStore struct {
 	store.Profiles
 }
