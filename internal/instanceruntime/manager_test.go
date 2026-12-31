@@ -15,6 +15,7 @@ import (
 )
 
 type fakeProcess struct {
+	mu       sync.Mutex
 	running  bool
 	startErr error
 	stopErr  error
@@ -26,13 +27,17 @@ func (p *fakeProcess) Start() error {
 	if p.startErr != nil {
 		return p.startErr
 	}
+	p.mu.Lock()
 	p.running = true
 	p.done = make(chan struct{})
+	p.mu.Unlock()
 	return nil
 }
 
 func (p *fakeProcess) Stop(time.Duration) error {
+	p.mu.Lock()
 	p.running = false
+	p.mu.Unlock()
 	p.finish()
 	return p.stopErr
 }
@@ -53,7 +58,10 @@ func (p *fakeProcess) finish() {
 }
 
 func (p *fakeProcess) Snapshot() supervisor.Snapshot {
-	return supervisor.Snapshot{Configured: true, Running: p.running, PID: 1234}
+	p.mu.Lock()
+	running := p.running
+	p.mu.Unlock()
+	return supervisor.Snapshot{Configured: true, Running: running, PID: 1234}
 }
 
 func setupRuntime(t *testing.T) (*Manager, *instance.Repository, *engineprofile.Repository, string) {
