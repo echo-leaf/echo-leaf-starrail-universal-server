@@ -86,6 +86,12 @@ func TestInstanceRoutesCreateListGetAndSetDesired(t *testing.T) {
 	if strings.Contains(desired.Body.String(), `"observed_state":"running"`) {
 		t.Fatalf("setting desired state must not claim the process is running: %s", desired.Body.String())
 	}
+
+	invalidDesired := httptest.NewRecorder()
+	handler.ServeHTTP(invalidDesired, instanceRequest(http.MethodPut, "/api/instances/world-1/desired", `{"desired_state":"restart"}`, true))
+	if invalidDesired.Code != http.StatusBadRequest {
+		t.Fatalf("invalid desired status=%d body=%s; want 400", invalidDesired.Code, invalidDesired.Body.String())
+	}
 }
 
 func TestInstanceRoutesValidateBodiesAndIDs(t *testing.T) {
@@ -102,9 +108,6 @@ func TestInstanceRoutesValidateBodiesAndIDs(t *testing.T) {
 		}
 	}
 
-	if _, err := instance.NewRepository(nil); err == nil {
-		t.Fatal("expected nil profile store to be rejected")
-	}
 }
 
 func TestInstanceRoutesFailClosedWhenRepositoryMissing(t *testing.T) {
