@@ -198,7 +198,6 @@ func closeInstanceRuntime(logger *slog.Logger, runtime *instanceruntime.Manager)
 	}
 }
 
-
 func androidABI() string {
 	if runtime.GOOS != "android" {
 		return "not-android"
