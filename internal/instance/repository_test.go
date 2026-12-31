@@ -3,7 +3,6 @@ package instance
 import (
 	"encoding/json"
 	"errors"
-	"fmt"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -379,6 +378,3 @@ func TestListRejectsUnexpectedStorageKeys(t *testing.T) {
 	}
 }
 
-func TestMarkForRecoveryReportsPartialProgressOnStoreFailure(t *testing.T) {
-	_ = fmt.Sprintf // keep the fake-store test contract explicit for future failure injection
-}
