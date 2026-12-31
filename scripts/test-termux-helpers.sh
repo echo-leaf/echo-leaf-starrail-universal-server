@@ -44,4 +44,26 @@ HOME="$HOME" SUS_HOME="$SUS_HOME" SUS_BIN="$SUS_BIN" bash "$ROOT/scripts/termux-
 [[ ! -e "$SUS_HOME/sus.pid" ]] || fail "stop helper did not remove stale PID file"
 grep -q "not running" "$TMP/stop-stale.out" || fail "stop helper did not report stale PID"
 
+# A healthy endpoint may belong to another process. Never report ready unless
+# the exact child launched by this helper is still alive after the HTTP check.
+FAKE_BIN_DIR="$TMP/fake-bin"
+mkdir -p "$FAKE_BIN_DIR"
+cat > "$SUS_BIN" <<'EOF'
+#!/usr/bin/env sh
+sleep 0.1
+exit 0
+EOF
+chmod 700 "$SUS_BIN"
+cat > "$FAKE_BIN_DIR/curl" <<'EOF'
+#!/usr/bin/env sh
+sleep 0.3
+exit 0
+EOF
+chmod 700 "$FAKE_BIN_DIR/curl"
+if HOME="$HOME" SUS_HOME="$SUS_HOME" SUS_BIN="$SUS_BIN" PATH="$FAKE_BIN_DIR:$PATH" bash "$ROOT/scripts/termux-start.sh" >"$TMP/start-false-health.out" 2>&1; then
+  fail "start helper reported ready after its launched process exited"
+fi
+grep -q "launched SUS process exited or changed identity" "$TMP/start-false-health.out" || fail "start helper did not reject an unrelated healthy endpoint"
+[[ ! -e "$SUS_HOME/sus.pid" ]] || fail "start helper retained PID file for an exited child"
+
 echo "Termux helper lifecycle safety tests passed."
