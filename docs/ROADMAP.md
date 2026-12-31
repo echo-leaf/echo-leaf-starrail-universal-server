@@ -39,6 +39,7 @@ The roadmap is mobile-host-first and evidence-based. SUS is a hosting/control pl
 - [x] Add an independent loopback demo engine and health endpoint for end-to-end process-hosting smoke tests.
 - [x] Wire supervisor to bearer-token-protected local status/start/stop/restart routes (requires a 32+ character secret; loopback bind remains enforced).
 - [ ] Add storage preflight, free-space checks, ABI detection, and actionable runtime diagnostics.
+- [x] Close all manager-owned instance processes on SUS shutdown; reject starts after runtime closure and cover the lifecycle with tests (PR #3; CI pending).
 - [x] Integrate profile-driven readiness probes and startup timeouts; process-alive is not confused with engine-ready.
 - [x] Execute the demo-engine start/status/health/stop test on the user's Android 14 / Termux ARM64 device; a separate lock-screen survival check also passed for the observed session.
 - [ ] Test foreground/background behavior and recovery on named Android versions and vendors.
