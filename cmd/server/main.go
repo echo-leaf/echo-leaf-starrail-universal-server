@@ -17,6 +17,7 @@ import (
 	"github.com/echo-leaf/echo-leaf-starrail-universal-server/internal/engineprofile"
 	"github.com/echo-leaf/echo-leaf-starrail-universal-server/internal/httpapi"
 	"github.com/echo-leaf/echo-leaf-starrail-universal-server/internal/instance"
+	"github.com/echo-leaf/echo-leaf-starrail-universal-server/internal/runtimeinfo"
 	"github.com/echo-leaf/echo-leaf-starrail-universal-server/internal/instanceruntime"
 	"github.com/echo-leaf/echo-leaf-starrail-universal-server/internal/store"
 	"github.com/echo-leaf/echo-leaf-starrail-universal-server/internal/supervisor"
@@ -41,6 +42,10 @@ func main() {
 	if err := checkWritableDirectory(dataDir); err != nil {
 		logger.Error("data directory is not writable; choose a Termux-private writable path", "path", dataDir, "error", err)
 		os.Exit(1)
+	}
+	storageInfo := runtimeinfo.Detect()
+	if runtimeinfo.HasLowStorage(storageInfo, runtimeinfo.DefaultMinimumAvailableBytes) {
+		logger.Warn("low available storage; backups and engine data may fail", "available_bytes", storageInfo.Storage.AvailableBytes, "warning_threshold_bytes", runtimeinfo.DefaultMinimumAvailableBytes)
 	}
 	profiles, err := store.NewJSON(filepath.Join(dataDir, "profiles.json"))
 	if err != nil {
