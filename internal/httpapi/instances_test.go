@@ -143,3 +143,14 @@ func TestInstanceRoutesReturnNotFoundAndConflict(t *testing.T) {
 		}
 	}
 }
+
+func TestInstanceRuntimeErrorReportsUncertainCommit(t *testing.T) {
+	recorder := httptest.NewRecorder()
+	writeInstanceRuntimeError(recorder, store.ErrCommitUncertain)
+	if recorder.Code != http.StatusServiceUnavailable {
+		t.Fatalf("status=%d body=%s; want 503", recorder.Code, recorder.Body.String())
+	}
+	if !strings.Contains(recorder.Body.String(), "query this instance by ID before retrying") {
+		t.Fatalf("response must instruct callers to query before retrying: %s", recorder.Body.String())
+	}
+}
