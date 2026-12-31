@@ -12,7 +12,7 @@ import (
 
 func (s *Server) authorizeControl(w http.ResponseWriter, r *http.Request) bool {
 	if s.controlToken == "" {
-		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "engine control is disabled: SUS_CONTROL_TOKEN is not configured"})
+		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "control routes are disabled: SUS_CONTROL_TOKEN is not configured"})
 		return false
 	}
 	const prefix = "Bearer "
