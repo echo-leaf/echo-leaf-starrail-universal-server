@@ -1,6 +1,8 @@
 package httpapi
 
 import (
+	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -98,5 +100,49 @@ func TestEngineProfileRouteRejectsInvalidAndDuplicateProfiles(t *testing.T) {
 		if recorder.Code != want {
 			t.Fatalf("create attempt %d status=%d body=%s; want %d", i+1, recorder.Code, recorder.Body.String(), want)
 		}
+	}
+}
+
+
+type uncertainEngineProfileStore struct {
+	store.Profiles
+}
+
+func (s uncertainEngineProfileStore) Put(id string, value json.RawMessage) error {
+	if err := s.Profiles.Put(id, value); err != nil {
+		return err
+	}
+	return store.ErrCommitUncertain
+}
+
+func TestEngineProfileCreateReportsUncertainCommitAndCanBeQueried(t *testing.T) {
+	profiles, err := store.NewJSON(t.TempDir() + "/profiles.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	instances, err := instance.NewRepository(profiles)
+	if err != nil {
+		t.Fatal(err)
+	}
+	engineProfiles, err := engineprofile.NewRepository(uncertainEngineProfileStore{Profiles: profiles})
+	if err != nil {
+		t.Fatal(err)
+	}
+	handler := NewWithRepositories(profiles, versioning.Manifest{SchemaVersion: 1}, nil, instanceTestToken, instances, engineProfiles)
+	profileBody := `{"schema_version":1,"id":"uncertain-engine","version":"1.0.0","license":"MIT","runtime":{"goos":["android"],"goarch":["arm64"]},"artifact":{"url":"https://example.org/engine.tar.gz","revision":"v1.0.0","sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},"launch":{"executable":"bin/engine"},"readiness":{"kind":"process","timeout_seconds":10},"stop":{"timeout_seconds":10}}`
+
+	create := httptest.NewRecorder()
+	handler.ServeHTTP(create, instanceRequest(http.MethodPost, "/api/engine-profiles", profileBody, true))
+	if create.Code != http.StatusServiceUnavailable {
+		t.Fatalf("create status=%d body=%s; want 503", create.Code, create.Body.String())
+	}
+	if !errors.Is(func() error { return store.ErrCommitUncertain }(), store.ErrCommitUncertain) {
+		t.Fatal("sentinel sanity check failed")
+	}
+
+	get := httptest.NewRecorder()
+	handler.ServeHTTP(get, instanceRequest(http.MethodGet, "/api/engine-profiles/uncertain-engine", "", true))
+	if get.Code != http.StatusOK || !strings.Contains(get.Body.String(), "uncertain-engine") {
+		t.Fatalf("query after uncertain commit status=%d body=%s; want stored profile", get.Code, get.Body.String())
 	}
 }
