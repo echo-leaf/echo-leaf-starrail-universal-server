@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"sync"
 	"sync/atomic"
+	"strings"
 	"testing"
 	"time"
 
@@ -491,5 +492,23 @@ func TestStopCancelsStartupReadinessWithoutWaitingForTimeout(t *testing.T) {
 		}
 	case <-time.After(time.Second):
 		t.Fatal("Start did not return after Stop canceled readiness")
+	}
+}
+
+
+func TestStartReportsMissingEngineExecutePermission(t *testing.T) {
+	manager, _, _, root := setupRuntime(t)
+	executable := filepath.Join(root, "demo-engine", "engine")
+	if err := os.Chmod(executable, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	fake := &fakeProcess{}
+	manager.newProcess = func(supervisor.Config) (process, error) { return fake, nil }
+	err := manager.Start("world-1")
+	if err == nil || !strings.Contains(err.Error(), "lacks execute permission") {
+		t.Fatalf("Start error=%v; want actionable execute-permission diagnostic", err)
+	}
+	if fake.Snapshot().Running {
+		t.Fatal("process factory should not run when executable permissions are invalid")
 	}
 }
