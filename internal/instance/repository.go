@@ -214,7 +214,7 @@ func (r *Repository) MarkForRecovery() (int, error) {
 			return changed, err
 		}
 		switch record.Observed {
-		case StateStarting, StateRunning, StateStopping:
+		case StateStarting, StateRunning, StateUnhealthy, StateStopping:
 			record.Observed = StateRecoveryRequired
 			record.LastError = "previous process state must be reconciled after SUS restart"
 			if err := r.commitUpdate(&record); err != nil {
