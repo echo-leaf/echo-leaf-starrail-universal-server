@@ -36,10 +36,10 @@ type processFactory func(supervisor.Config) (process, error)
 // Manager owns one process manager per instance for the lifetime of this SUS process.
 // It never attaches to a PID recovered from persistent metadata.
 type Manager struct {
-	mu         sync.Mutex
-	instances  *instance.Repository
-	profiles   *engineprofile.Repository
-	root       string
+	mu             sync.Mutex
+	instances      *instance.Repository
+	profiles       *engineprofile.Repository
+	root           string
 	processes      map[string]process
 	newProcess     processFactory
 	healthInterval time.Duration
@@ -68,9 +68,9 @@ func New(instances *instance.Repository, profiles *engineprofile.Repository, roo
 		return nil, fmt.Errorf("resolve engine installation root symlinks: %w", err)
 	}
 	return &Manager{
-		instances: instances,
-		profiles:  profiles,
-		root:      absolute,
+		instances:      instances,
+		profiles:       profiles,
+		root:           absolute,
 		processes:      make(map[string]process),
 		healthInterval: 10 * time.Second,
 		newProcess: func(config supervisor.Config) (process, error) {
