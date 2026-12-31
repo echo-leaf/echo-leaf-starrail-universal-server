@@ -27,7 +27,10 @@ The roadmap is mobile-host-first and evidence-based. SUS is a hosting/control pl
 - [ ] Document which binary belongs to which runtime; do not label Linux/glibc as native Android.
 
 ## Stage 2 — Mobile process hosting
-- [x] Add durable per-instance desired/observed state, restart-recovery marking, and bearer-token-protected metadata routes; implementation and tests are under review in PR #3. This does not yet launch per-instance processes.
+- [x] Add durable per-instance desired/observed state, restart-recovery marking, and bearer-token-protected metadata routes; implementation and tests are under review in PR #3.
+- [x] Add durable declarative engine-profile storage and authenticated create/get/list endpoints; require existing engine profiles when creating production instances.
+- [x] Add an opt-in per-instance runtime registry using one supervisor per instance, authenticated start/stop/status endpoints, and executable/working-directory symlink confinement. Requires preinstalled engine files beneath `SUS_ENGINE_ROOT`; does not install artifacts or implement readiness probes.
+- [ ] Add unexpected process-exit monitoring, profile-driven readiness probes, and state reconciliation after crashes.
 - [x] Implement supervisor core with start/stop, bounded logs, exit status, and interrupt-then-kill timeout.
 - [x] Merge child environment overrides deterministically; validate environment keys and executable permissions; copy caller-owned argument/environment slices.
 - [x] Add an independent loopback demo engine and health endpoint for end-to-end process-hosting smoke tests.
