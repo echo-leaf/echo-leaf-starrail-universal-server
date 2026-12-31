@@ -433,7 +433,6 @@ func TestManagerStopWithoutLocalProcessDoesNotSignalRecoveredPID(t *testing.T) {
 	}
 }
 
-
 func TestManagerCloseStopsOwnedProcessesAndRejectsNewStarts(t *testing.T) {
 	manager, instances, _, _ := setupRuntime(t)
 	fake := &fakeProcess{}
