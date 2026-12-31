@@ -1,7 +1,11 @@
 package instanceruntime
 
 import (
+	"context"
 	"errors"
+	"net"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"sync"
@@ -111,6 +115,60 @@ func setupRuntime(t *testing.T) (*Manager, *instance.Repository, *engineprofile.
 		t.Fatal(err)
 	}
 	return manager, instances, profiles, root
+}
+
+func TestHTTPReadinessProbeAcceptsSuccessfulHealthResponse(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	defer server.Close()
+	fake := &fakeProcess{}
+	if err := fake.Start(); err != nil {
+		t.Fatal(err)
+	}
+	readiness := engineprofile.Readiness{
+		Kind: "http", Address: server.Listener.Addr().String(), Path: "/health", TimeoutSeconds: 2,
+	}
+	if err := waitForReadiness(readiness, fake); err != nil {
+		t.Fatalf("successful HTTP readiness probe failed: %v", err)
+	}
+}
+
+func TestHTTPReadinessProbeRejectsUnsuccessfulHealthResponse(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		http.Error(w, "not ready", http.StatusServiceUnavailable)
+	}))
+	defer server.Close()
+	fake := &fakeProcess{}
+	if err := fake.Start(); err != nil {
+		t.Fatal(err)
+	}
+	readiness := engineprofile.Readiness{
+		Kind: "http", Address: server.Listener.Addr().String(), Path: "/health", TimeoutSeconds: 1,
+	}
+	if err := waitForReadiness(readiness, fake); err == nil {
+		t.Fatal("expected unsuccessful HTTP readiness response to time out")
+	}
+}
+
+func TestTCPReadinessProbeConnectsToConfiguredEndpoint(t *testing.T) {
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer listener.Close()
+	fake := &fakeProcess{}
+	if err := fake.Start(); err != nil {
+		t.Fatal(err)
+	}
+	readiness := engineprofile.Readiness{
+		Kind: "tcp", Address: listener.Addr().String(), TimeoutSeconds: 2,
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	if err := probeReadiness(ctx, readiness, fake); err != nil {
+		t.Fatalf("TCP readiness probe failed: %v", err)
+	}
 }
 
 func TestManagerStartsAndStopsIndependentInstanceProcess(t *testing.T) {
