@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net/http"
 
+	"github.com/echo-leaf/echo-leaf-starrail-universal-server/internal/engineprofile"
 	"github.com/echo-leaf/echo-leaf-starrail-universal-server/internal/instance"
 )
 
@@ -64,6 +65,16 @@ func (s *Server) createInstance(w http.ResponseWriter, r *http.Request) {
 	if err := decodeStrictJSON(raw, &request); err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "body must contain only id, name, and profile_id"})
 		return
+	}
+	if s.engineProfiles != nil {
+		if _, err := s.engineProfiles.Get(request.ProfileID); err != nil {
+			if errors.Is(err, engineprofile.ErrNotFound) {
+				writeJSON(w, http.StatusBadRequest, map[string]string{"error": "profile_id must reference an existing engine profile"})
+			} else {
+				writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "could not validate engine profile"})
+			}
+			return
+		}
 	}
 	record, err := s.instances.Create(request.ID, request.Name, request.ProfileID)
 	if err != nil {
