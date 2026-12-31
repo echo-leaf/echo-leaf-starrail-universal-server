@@ -9,12 +9,12 @@ import (
 
 // Info describes the process target without exposing environment values or paths.
 type Info struct {
-	GOOS        string   `json:"goos"`
-	GOARCH      string   `json:"goarch"`
-	Class       string   `json:"class"`
-	Termux      bool     `json:"termux"`
-	PRootHint   bool     `json:"proot_hint"`
-	Limitations []string `json:"limitations"`
+	GOOS        string       `json:"goos"`
+	GOARCH      string       `json:"goarch"`
+	Class       string       `json:"class"`
+	Termux      bool         `json:"termux"`
+	PRootHint   bool         `json:"proot_hint"`
+	Limitations []string     `json:"limitations"`
 	Storage     *StorageInfo `json:"storage,omitempty"`
 }
 
