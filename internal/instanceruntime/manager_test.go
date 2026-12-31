@@ -432,3 +432,29 @@ func TestManagerStopWithoutLocalProcessDoesNotSignalRecoveredPID(t *testing.T) {
 		t.Fatalf("unexpected recovery record after safe stop: %#v", record)
 	}
 }
+
+
+func TestManagerCloseStopsOwnedProcessesAndRejectsNewStarts(t *testing.T) {
+	manager, instances, _, _ := setupRuntime(t)
+	fake := &fakeProcess{}
+	manager.newProcess = func(supervisor.Config) (process, error) { return fake, nil }
+	if err := manager.Start("world-1"); err != nil {
+		t.Fatalf("start instance: %v", err)
+	}
+	if err := manager.Close(); err != nil {
+		t.Fatalf("close manager: %v", err)
+	}
+	if fake.Snapshot().Running {
+		t.Fatal("instance process remains running after manager Close")
+	}
+	record, err := instances.Get("world-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if record.Desired != instance.DesiredStopped || record.Observed != instance.StateStopped {
+		t.Fatalf("instance was not recorded as stopped: %#v", record)
+	}
+	if err := manager.Start("world-1"); !errors.Is(err, ErrManagerClosed) {
+		t.Fatalf("Start after Close error=%v; want ErrManagerClosed", err)
+	}
+}
