@@ -2,6 +2,8 @@ package store
 
 import (
 	"encoding/json"
+	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
@@ -295,5 +297,38 @@ func TestJSONPutDoesNotPublishMemoryWhenDiskWriteFails(t *testing.T) {
 	}
 	if _, ok, err := s.Get("p2"); err != nil || ok {
 		t.Fatalf("failed write was published in memory: ok=%v err=%v", ok, err)
+	}
+}
+
+
+func TestJSONPutReportsCommitUncertainAfterRename(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "profiles.json")
+	s, err := NewJSON(path)
+	if err != nil { t.Fatal(err) }
+	if err := s.Put("p1", json.RawMessage(`{"version":1}`)); err != nil { t.Fatal(err) }
+
+	originalSync := syncDirectoryFn
+	defer func() { syncDirectoryFn = originalSync }()
+	calls := 0
+	syncDirectoryFn = func(dir string) error {
+		calls++
+		if calls == 2 { return errors.New("simulated directory sync failure") }
+		return originalSync(dir)
+	}
+	err = s.Put("p1", json.RawMessage(`{"version":2}`))
+	if !errors.Is(err, ErrCommitUncertain) {
+		t.Fatalf("Put() error = %v, want ErrCommitUncertain", err)
+	}
+	if calls != 2 { t.Fatalf("directory sync calls = %d, want 2", calls) }
+
+	got, ok, err := s.Get("p1")
+	if err != nil || !ok || string(got) != `{"version":2}` {
+		t.Fatalf("in-memory value = %s, ok=%v, err=%v", got, ok, err)
+	}
+	reloaded, err := NewJSON(path)
+	if err != nil { t.Fatal(err) }
+	got, ok, err = reloaded.Get("p1")
+	if err != nil || !ok || string(got) != `{"version":2}` {
+		t.Fatalf("on-disk value = %s, ok=%v, err=%v", got, ok, err)
 	}
 }
