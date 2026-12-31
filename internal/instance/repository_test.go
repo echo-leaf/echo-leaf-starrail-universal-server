@@ -464,8 +464,12 @@ type uncertainPutProfiles struct {
 }
 
 func (m *uncertainPutProfiles) Put(id string, raw json.RawMessage) error {
-	if err := m.memoryProfiles.Put(id, raw); err != nil { return err }
-	if m.uncertain { return fmt.Errorf("simulated post-rename failure: %w", store.ErrCommitUncertain) }
+	if err := m.memoryProfiles.Put(id, raw); err != nil {
+		return err
+	}
+	if m.uncertain {
+		return fmt.Errorf("simulated post-rename failure: %w", store.ErrCommitUncertain)
+	}
 	return nil
 }
 
