@@ -33,7 +33,7 @@ A `Repository` serializes its own operations with a mutex. The underlying `store
 The server exposes bearer-token-protected metadata endpoints when an instance repository is configured:
 
 - `GET /api/instances` — list records;
-- `POST /api/instances` — create a record with `id`, `name`, and `profile_id`;
+- `POST /api/instances` — create a record with `id`, `name`, and `profile_id`; the ID must refer to a validated stored engine profile when using the production server;
 - `GET /api/instances/{id}` — read one record;
 - `PUT /api/instances/{id}/desired` — update desired state.
 
