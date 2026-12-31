@@ -300,7 +300,6 @@ func TestJSONPutDoesNotPublishMemoryWhenDiskWriteFails(t *testing.T) {
 	}
 }
 
-
 func TestJSONPutReportsCommitUncertainAfterRename(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "profiles.json")
 	s, err := NewJSON(path)
