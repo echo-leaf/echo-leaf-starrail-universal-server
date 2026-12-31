@@ -7,6 +7,7 @@ import (
 	"github.com/echo-leaf/echo-leaf-starrail-universal-server/internal/engineprofile"
 	"github.com/echo-leaf/echo-leaf-starrail-universal-server/internal/instance"
 	"github.com/echo-leaf/echo-leaf-starrail-universal-server/internal/instanceruntime"
+	"github.com/echo-leaf/echo-leaf-starrail-universal-server/internal/store"
 )
 
 func (s *Server) instanceRepositoryAvailable(w http.ResponseWriter) bool {
@@ -113,6 +114,8 @@ func (s *Server) setInstanceDesired(w http.ResponseWriter, r *http.Request) {
 
 func writeInstanceError(w http.ResponseWriter, err error) {
 	switch {
+	case errors.Is(err, store.ErrCommitUncertain):
+		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "commit durability is uncertain; query this instance by ID before retrying"})
 	case errors.Is(err, instance.ErrNotFound):
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": "instance not found"})
 	case errors.Is(err, instance.ErrAlreadyExists):
