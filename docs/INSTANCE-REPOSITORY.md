@@ -1,0 +1,33 @@
+# Instance repository
+
+The `internal/instance` package is the durable metadata layer for hosted runtime instances. It does not launch processes, load adapter code, or claim game-client compatibility.
+
+## Storage
+
+Records are stored through the existing `store.Profiles` interface under the `instance:` key prefix. This reuses the JSON store's existing atomic-write, backup, and corrupt-store protections rather than introducing a second persistence format.
+
+Each record contains:
+- a schema version and stable instance ID;
+- a display name and declarative engine profile ID;
+- desired state (`running` or `stopped`);
+- observed state (what SUS last verified);
+- a monotonically increasing record revision;
+- creation/update timestamps and an optional last error.
+
+The decoder rejects unknown fields, malformed records, mismatched storage keys, and any non-whitespace trailing JSON data. A future schema change must use an explicit migration; it must not silently reinterpret old records.
+
+## Desired versus observed state
+
+Desired state records operator intent. Observed state records what the runtime has actually confirmed. They are deliberately separate: setting desired state to `running` does not mean a process is running or ready.
+
+After a SUS restart, `MarkForRecovery` changes records previously observed as `starting`, `running`, or `stopping` to `recovery_required`. It preserves desired state and records why reconciliation is needed. It does not trust or persist a PID, signal a process, or automatically restart anything. A later recovery manager must verify process identity and engine readiness before changing observed state.
+
+## Concurrency and failure model
+
+A `Repository` serializes its own operations with a mutex. The underlying `store.Profiles` API offers atomic individual writes but does not provide transactions or compare-and-swap. Therefore, use exactly one repository instance per store per SUS process, and do not have multiple SUS processes write the same store concurrently.
+
+`MarkForRecovery` updates records individually, not as one transaction. If a write fails partway through, it returns the number already updated and the error. It is safe to run again: records already marked `recovery_required` are left unchanged.
+
+## Current boundary
+
+This package is a persistence foundation only. It is not yet wired into server startup, authenticated HTTP instance routes, the adapter lifecycle manager, or the external-process supervisor. Those integrations require separate tests and must not be inferred from repository tests.
