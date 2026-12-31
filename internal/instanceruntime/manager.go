@@ -419,7 +419,6 @@ func safePath(root, candidate string) (string, error) {
 	return resolved, nil
 }
 
-
 // Close prevents new starts and gracefully stops every process owned by this
 // manager. It never attempts to attach to or signal PIDs recovered from disk.
 func (m *Manager) Close() error {
