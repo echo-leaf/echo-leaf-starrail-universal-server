@@ -456,3 +456,38 @@ func TestMarkForRecoveryCanResumeAfterPartialWriteFailure(t *testing.T) {
 		}
 	}
 }
+
+
+type uncertainPutProfiles struct {
+	*memoryProfiles
+	uncertain bool
+}
+
+func (m *uncertainPutProfiles) Put(id string, raw json.RawMessage) error {
+	if err := m.memoryProfiles.Put(id, raw); err != nil { return err }
+	if m.uncertain { return fmt.Errorf("simulated post-rename failure: %w", store.ErrCommitUncertain) }
+	return nil
+}
+
+func TestRepositoryPreservesRecordOnUncertainCommit(t *testing.T) {
+	profiles := &uncertainPutProfiles{memoryProfiles: newMemoryProfiles()}
+	repository, err := NewRepository(profiles)
+	if err != nil { t.Fatal(err) }
+
+	created, err := repository.Create("world", "World", "demo")
+	if err != nil || created.Revision != 1 {
+		t.Fatalf("Create() = %#v, %v", created, err)
+	}
+	profiles.uncertain = true
+	updated, err := repository.SetDesired("world", DesiredRunning)
+	if !errors.Is(err, store.ErrCommitUncertain) {
+		t.Fatalf("SetDesired() error = %v, want ErrCommitUncertain", err)
+	}
+	if updated.ID != "world" || updated.Desired != DesiredRunning || updated.Revision != 2 {
+		t.Fatalf("uncertain update did not return committed record: %#v", updated)
+	}
+	persisted, getErr := repository.Get("world")
+	if getErr != nil || persisted != updated {
+		t.Fatalf("persisted record = %#v, %v; want %#v", persisted, getErr, updated)
+	}
+}
