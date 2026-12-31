@@ -20,7 +20,7 @@ The decoder rejects unknown fields, malformed records, mismatched storage keys, 
 
 Desired state records operator intent. Observed state records what the runtime has actually confirmed. They are deliberately separate: setting desired state to `running` does not mean a process is running or ready.
 
-After a SUS restart, `MarkForRecovery` changes records previously observed as `starting`, `running`, or `stopping` to `recovery_required`. It preserves desired state and records why reconciliation is needed. It does not trust or persist a PID, signal a process, or automatically restart anything. A later recovery manager must verify process identity and engine readiness before changing observed state.
+After a SUS restart, `MarkForRecovery` changes records previously observed as `starting`, `running`, `unhealthy`, or `stopping` to `recovery_required`. It preserves desired state and records why reconciliation is needed. It does not trust or persist a PID, signal a process, or automatically restart anything. A later recovery manager must verify process identity and engine readiness before changing observed state.
 
 ## Concurrency and failure model
 
