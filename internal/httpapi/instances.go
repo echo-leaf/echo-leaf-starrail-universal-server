@@ -192,6 +192,6 @@ func writeInstanceRuntimeError(w http.ResponseWriter, err error) {
 	case errors.Is(err, instanceruntime.ErrUnsafePath):
 		writeJSON(w, http.StatusConflict, map[string]string{"error": "engine executable or working directory is missing or escapes its installation root"})
 	default:
-		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "instance runtime operation failed: " + err.Error()})
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "instance runtime operation failed"})
 	}
 }
