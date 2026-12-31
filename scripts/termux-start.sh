@@ -51,8 +51,13 @@ if [[ -f "$PID_FILE" ]]; then
   if [[ "$old_pid" =~ ^[0-9]+$ ]] && kill -0 "$old_pid" 2>/dev/null; then
     old_cmd="$(ps -p "$old_pid" -o args= 2>/dev/null || true)"
     if [[ "$old_cmd" == *"$SUS_BIN"* ]]; then
-      echo "SUS is already running (PID $old_pid)."
-      exit 0
+      if curl --silent --fail "http://$SUS_ADDR/health" >/dev/null; then
+        echo "SUS is already running and healthy (PID $old_pid)."
+        exit 0
+      fi
+      echo "SUS process exists (PID $old_pid) but its health endpoint is not responding." >&2
+      echo "Inspect: tail -n 80 '$LOG_FILE'" >&2
+      exit 1
     fi
   fi
   rm -f "$PID_FILE"
