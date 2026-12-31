@@ -24,7 +24,7 @@ After a SUS restart, `MarkForRecovery` changes records previously observed as `s
 
 ## Concurrency and failure model
 
-A `Repository` serializes its own operations with a mutex. The underlying `store.Profiles` API offers atomic individual writes but does not provide transactions or compare-and-swap. Therefore, use exactly one repository instance per store per SUS process, and do not have multiple SUS processes write the same store concurrently.
+A `Repository` serializes its own operations with a mutex. The underlying `store.Profiles` API offers atomic individual writes but does not provide transactions or compare-and-swap. Therefore, use exactly one repository instance per store per SUS process, and do not have multiple SUS processes write the same store concurrently. The production server also holds a non-blocking OS-level lock at `.sus-server.lock` inside the data directory, so a second SUS server process exits before opening the JSON store. This does not add cross-process transactions to the store API or protect custom programs that bypass server startup.
 
 `MarkForRecovery` updates records individually, not as one transaction. If a write fails partway through, it returns the number already updated and the error. It is safe to run again: records already marked `recovery_required` are left unchanged.
 
