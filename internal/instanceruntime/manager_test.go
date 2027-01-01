@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -104,7 +105,7 @@ func setupRuntime(t *testing.T, readinessOverride ...engineprofile.Readiness) (*
 		ID:            "demo-engine",
 		Version:       "1.0.0",
 		License:       "MIT",
-		Runtime:       engineprofile.Runtime{GOOS: []string{"android"}, GOARCH: []string{"arm64"}},
+		Runtime:       engineprofile.Runtime{GOOS: []string{runtime.GOOS}, GOARCH: []string{runtime.GOARCH}},
 		Artifact:      engineprofile.Artifact{URL: "https://example.org/engine.tar.gz", Revision: "v1.0.0", SHA256: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},
 		Launch:        engineprofile.Launch{Executable: "engine"},
 		Readiness:     readiness,
@@ -121,6 +122,33 @@ func setupRuntime(t *testing.T, readinessOverride ...engineprofile.Readiness) (*
 		t.Fatal(err)
 	}
 	return manager, instances, profiles, root
+}
+
+func TestResolveConfigRejectsUnsupportedRuntime(t *testing.T) {
+	manager, _, profiles, _ := setupRuntime(t)
+	profile, err := profiles.Get("demo-engine")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	otherGOOS := "android"
+	if runtime.GOOS == "android" {
+		otherGOOS = "linux"
+	}
+	profile.Runtime.GOOS = []string{otherGOOS}
+	if _, err := manager.resolveConfig(profile); err == nil || !strings.Contains(err.Error(), "does not support current runtime") {
+		t.Fatalf("resolveConfig() with unsupported GOOS error=%v", err)
+	}
+
+	otherGOARCH := "arm64"
+	if runtime.GOARCH == "arm64" {
+		otherGOARCH = "amd64"
+	}
+	profile.Runtime.GOOS = []string{runtime.GOOS}
+	profile.Runtime.GOARCH = []string{otherGOARCH}
+	if _, err := manager.resolveConfig(profile); err == nil || !strings.Contains(err.Error(), "does not support current runtime") {
+		t.Fatalf("resolveConfig() with unsupported GOARCH error=%v", err)
+	}
 }
 
 func TestHTTPReadinessProbeAcceptsSuccessfulHealthResponse(t *testing.T) {
