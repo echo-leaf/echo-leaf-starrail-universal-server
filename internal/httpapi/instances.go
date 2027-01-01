@@ -196,6 +196,8 @@ func writeInstanceRuntimeError(w http.ResponseWriter, err error) {
 		writeJSON(w, http.StatusConflict, map[string]string{"error": "instance has no process managed by this SUS process"})
 	case errors.Is(err, instanceruntime.ErrUnsafePath):
 		writeJSON(w, http.StatusConflict, map[string]string{"error": "engine executable or working directory is missing or escapes its installation root"})
+	case errors.Is(err, instanceruntime.ErrUnsupportedRuntime):
+		writeJSON(w, http.StatusConflict, map[string]string{"error": "engine profile does not support this device runtime"})
 	default:
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "instance runtime operation failed"})
 	}
