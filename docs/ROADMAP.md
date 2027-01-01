@@ -31,6 +31,7 @@ The roadmap is mobile-host-first and evidence-based. SUS is a hosting/control pl
 - [x] Add durable per-instance desired/observed state, restart-recovery marking, and bearer-token-protected metadata routes; implementation and tests are under review in PR #3.
 - [x] Add durable declarative engine-profile storage and authenticated create/get/list endpoints; require existing engine profiles when creating production instances.
 - [x] Add an opt-in per-instance runtime registry using one supervisor per instance, authenticated start/stop/status endpoints, and executable/working-directory symlink confinement. Requires preinstalled engine files beneath `SUS_ENGINE_ROOT`; startup and periodic readiness probes are implemented.
+- [x] Reject engine profiles whose declared GOOS/GOARCH do not match the host runtime before process launch; expose this preflight failure as HTTP 409 with a clear device-runtime message.
 - [x] Monitor unexpected child-process exits and reconcile desired-running instances to `crashed`; preserve expected-stop behavior and report exit details.
 - [x] Add bounded process, HTTP (2xx), and TCP readiness probes; record `unhealthy` on timeout and `crashed` when the process exits before readiness.
 - [x] Recheck profile readiness every 10 seconds; transition `running` → `unhealthy` on failed probes and restore `running` after recovery.
