@@ -158,8 +158,13 @@ func (m *Manager) Start(id string) error {
 
 	// Readiness probes may take seconds. Do not hold the manager lock here:
 	// Stop and Close must remain responsive while an engine is warming up.
+	// Also observe desired-state changes made directly through the API so a
+	// pending startup can be canceled without waiting for the readiness timeout.
+	watchDone := make(chan struct{})
+	go m.watchStartupDesiredState(readinessCtx, id, cancel, watchDone)
 	readinessErr := waitForReadiness(readinessCtx, profile.Readiness, proc)
 	cancel()
+	<-watchDone
 
 	m.mu.Lock()
 	delete(m.starting, id)
@@ -232,6 +237,26 @@ func (m *Manager) Start(id string) error {
 	go m.monitorInstance(id, proc, profile.Readiness)
 	m.mu.Unlock()
 	return nil
+}
+
+// watchStartupDesiredState cancels readiness when the persisted desired state
+// changes away from running. Repository read errors are transient and retried.
+func (m *Manager) watchStartupDesiredState(ctx context.Context, id string, cancel context.CancelFunc, done chan<- struct{}) {
+	defer close(done)
+	ticker := time.NewTicker(250 * time.Millisecond)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			record, err := m.instances.Get(id)
+			if err == nil && record.Desired != instance.DesiredRunning {
+				cancel()
+				return
+			}
+		}
+	}
 }
 
 // Stop stops only a process started by this Manager. It never signals a PID
