@@ -495,7 +495,11 @@ func TestStopCancelsStartupReadinessWithoutWaitingForTimeout(t *testing.T) {
 	}
 	manager, _, _, _ := setupRuntime(t, readiness)
 	fake := &fakeProcess{}
-	manager.newProcess = func(supervisor.Config) (process, error) { return fake, nil }
+	var factoryCalls atomic.Int32
+	manager.newProcess = func(supervisor.Config) (process, error) {
+		factoryCalls.Add(1)
+		return fake, nil
+	}
 
 	startResult := make(chan error, 1)
 	go func() { startResult <- manager.Start("world-1") }()
@@ -505,6 +509,14 @@ func TestStopCancelsStartupReadinessWithoutWaitingForTimeout(t *testing.T) {
 	}
 	if !fake.Snapshot().Running {
 		t.Fatal("instance process did not start")
+	}
+	// A second caller must not launch another process while the first caller
+	// is still waiting for readiness.
+	if err := manager.Start("world-1"); !errors.Is(err, ErrAlreadyManaged) {
+		t.Fatalf("concurrent Start error=%v; want ErrAlreadyManaged", err)
+	}
+	if got := factoryCalls.Load(); got != 1 {
+		t.Fatalf("process factory called %d times; want exactly once", got)
 	}
 	stopStarted := time.Now()
 	if err := manager.Stop("world-1"); err != nil {
