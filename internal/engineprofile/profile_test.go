@@ -99,3 +99,11 @@ func TestRejectsTrailingHyphenInID(t *testing.T) {
 		t.Fatal("expected trailing hyphen in id to be rejected")
 	}
 }
+
+func TestRejectsAbsoluteLaunchExecutable(t *testing.T) {
+	p := validProfile()
+	p.Launch.Executable = "/usr/bin/engine"
+	if err := p.Validate(); err == nil {
+		t.Fatal("expected absolute launch executable path to be rejected")
+	}
+}
