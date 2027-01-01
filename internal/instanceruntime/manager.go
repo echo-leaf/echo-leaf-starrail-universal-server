@@ -21,11 +21,11 @@ import (
 )
 
 var (
-	ErrAlreadyManaged = errors.New("instance already has a managed process")
-	ErrNotManaged     = errors.New("instance has no process managed by this SUS process")
-	ErrUnsafePath     = errors.New("engine profile path escapes its installation root")
-	ErrManagerClosed  = errors.New("instance runtime manager is closed")
-	ErrStartCanceled  = errors.New("instance startup was canceled")
+	ErrAlreadyManaged     = errors.New("instance already has a managed process")
+	ErrNotManaged         = errors.New("instance has no process managed by this SUS process")
+	ErrUnsafePath          = errors.New("engine profile path escapes its installation root")
+	ErrManagerClosed      = errors.New("instance runtime manager is closed")
+	ErrStartCanceled      = errors.New("instance startup was canceled")
 	ErrUnsupportedRuntime = errors.New("engine profile does not support current runtime")
 )
 
