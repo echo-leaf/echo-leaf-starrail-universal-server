@@ -13,7 +13,9 @@ bash scripts/install-termux.sh
 chmod 700 "$HOME/sus/sus-server"
 ```
 
-The installer validates all source files before changing the installation, stages the new helpers, and backs up any existing helper scripts, manager, and manifest under `$HOME/sus/backups/`. It does not stop SUS, replace the live server binary, or modify the API token/data. It is safe to re-run after pulling newer repository changes. Check the result with `susctl status`.
+The installer validates and syntax-checks each source file before changing the installation, stages the new helpers, and backs up any existing helper scripts, manager, and manifest under `$HOME/sus/backups/`. It does not stop SUS, replace the live server binary, or modify the API token/data. It is safe to re-run after pulling newer repository changes. Check the result with `susctl status`.
+
+For lower storage I/O on phones, successful routine HTTP requests are not written to the access log; server errors and requests taking at least one second are retained for diagnosis. On the next safe start, a `sus.log` file at or above 2 MiB is rotated through three historical files (`sus.log.1` to `.3`). A single continuously running session can still exceed that threshold before its next restart, so check log size during extended debugging.
 
 The stable installation layout is:
 
