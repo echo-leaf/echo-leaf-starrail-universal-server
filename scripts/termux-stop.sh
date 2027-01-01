@@ -7,6 +7,11 @@ SUS_BIN="${SUS_BIN:-$SUS_HOME/sus-server}"
 PID_FILE="$SUS_HOME/sus.pid"
 LOCK_DIR="$SUS_HOME/.lifecycle.lock"
 
+if [[ -d "$SUS_HOME/.update.lock" && "${SUS_UPDATE_IN_PROGRESS:-0}" != "1" ]]; then
+  echo "A SUS binary update is in progress; refusing concurrent lifecycle operation." >&2
+  exit 1
+fi
+
 if [[ ! -d "$SUS_HOME" ]]; then
   echo "No SUS home directory found; SUS is not running."
   exit 0
