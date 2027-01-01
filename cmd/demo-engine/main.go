@@ -6,7 +6,6 @@ import (
 	"errors"
 	"flag"
 	"fmt"
-	"io"
 	"log/slog"
 	"net"
 	"net/http"
@@ -55,7 +54,6 @@ func parseListenAddress(args []string, envAddress string) (string, error) {
 		defaultAddress = "127.0.0.1:8788"
 	}
 	flags := flag.NewFlagSet("sus-demo-engine", flag.ContinueOnError)
-	flags.SetOutput(io.Discard)
 	address := flags.String("addr", defaultAddress, "loopback address to listen on")
 	if err := flags.Parse(args); err != nil {
 		return "", err
@@ -72,6 +70,9 @@ func parseListenAddress(args []string, envAddress string) (string, error) {
 func main() {
 	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
 	addr, err := parseListenAddress(os.Args[1:], os.Getenv("SUS_DEMO_ADDR"))
+	if errors.Is(err, flag.ErrHelp) {
+		return
+	}
 	if err != nil {
 		logger.Error("invalid demo engine arguments", "error", err)
 		os.Exit(2)
