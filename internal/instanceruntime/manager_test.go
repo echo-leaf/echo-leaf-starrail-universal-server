@@ -948,7 +948,6 @@ func TestStopRetainsOwnershipWhenStopReturnsNilButProcessIsRunning(t *testing.T)
 	}
 }
 
-
 func TestStartRetainsProcessWhenRunningStatePersistenceFailsAndStopDoesNotStop(t *testing.T) {
 	data, err := store.NewJSON(filepath.Join(t.TempDir(), "store.json"))
 	if err != nil {
