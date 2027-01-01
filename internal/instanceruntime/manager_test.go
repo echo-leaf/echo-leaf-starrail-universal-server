@@ -724,11 +724,11 @@ func TestStopAttemptsOwnedProcessWhenInstanceReadFails(t *testing.T) {
 	}
 	profile := engineprofile.Profile{
 		SchemaVersion: 1, ID: "demo-engine", Version: "1.0.0", License: "MIT",
-		Runtime: engineprofile.Runtime{GOOS: []string{runtime.GOOS}, GOARCH: []string{runtime.GOARCH}},
-		Artifact: engineprofile.Artifact{URL: "https://example.org/engine.tar.gz", Revision: "v1.0.0", SHA256: strings.Repeat("a", 64)},
-		Launch: engineprofile.Launch{Executable: "engine"},
+		Runtime:   engineprofile.Runtime{GOOS: []string{runtime.GOOS}, GOARCH: []string{runtime.GOARCH}},
+		Artifact:  engineprofile.Artifact{URL: "https://example.org/engine.tar.gz", Revision: "v1.0.0", SHA256: strings.Repeat("a", 64)},
+		Launch:    engineprofile.Launch{Executable: "engine"},
 		Readiness: engineprofile.Readiness{Kind: "process", TimeoutSeconds: 10},
-		Stop: engineprofile.StopPolicy{TimeoutSeconds: 10},
+		Stop:      engineprofile.StopPolicy{TimeoutSeconds: 10},
 	}
 	if _, err := profiles.Create(profile); err != nil {
 		t.Fatal(err)
@@ -835,11 +835,11 @@ func TestStartStopsProcessWhenInstanceReloadAfterReadinessFails(t *testing.T) {
 	}
 	profile := engineprofile.Profile{
 		SchemaVersion: 1, ID: "demo-engine", Version: "1.0.0", License: "MIT",
-		Runtime: engineprofile.Runtime{GOOS: []string{runtime.GOOS}, GOARCH: []string{runtime.GOARCH}},
-		Artifact: engineprofile.Artifact{URL: "https://example.org/engine.tar.gz", Revision: "v1.0.0", SHA256: strings.Repeat("a", 64)},
-		Launch: engineprofile.Launch{Executable: "engine"},
+		Runtime:   engineprofile.Runtime{GOOS: []string{runtime.GOOS}, GOARCH: []string{runtime.GOARCH}},
+		Artifact:  engineprofile.Artifact{URL: "https://example.org/engine.tar.gz", Revision: "v1.0.0", SHA256: strings.Repeat("a", 64)},
+		Launch:    engineprofile.Launch{Executable: "engine"},
 		Readiness: engineprofile.Readiness{Kind: "process", TimeoutSeconds: 10},
-		Stop: engineprofile.StopPolicy{TimeoutSeconds: 10},
+		Stop:      engineprofile.StopPolicy{TimeoutSeconds: 10},
 	}
 	if _, err := profiles.Create(profile); err != nil {
 		t.Fatal(err)
