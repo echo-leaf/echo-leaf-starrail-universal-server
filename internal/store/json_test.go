@@ -343,3 +343,29 @@ func TestJSONPutReportsCommitUncertainAfterRename(t *testing.T) {
 		t.Fatalf("on-disk value = %s, ok=%v, err=%v", got, ok, err)
 	}
 }
+
+
+func TestJSONPutInitializesExistingEmptyStore(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "profiles.json")
+	if err := os.WriteFile(path, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	s, err := NewJSON(path)
+	if err != nil {
+		t.Fatalf("load empty store: %v", err)
+	}
+	if err := s.Put("p1", json.RawMessage(`{"initialized":true}`)); err != nil {
+		t.Fatalf("initialize existing empty store: %v", err)
+	}
+	reloaded, err := NewJSON(path)
+	if err != nil {
+		t.Fatalf("reload initialized store: %v", err)
+	}
+	got, ok, err := reloaded.Get("p1")
+	if err != nil || !ok || string(got) != `{"initialized":true}` {
+		t.Fatalf("reloaded value = %s, ok=%v, err=%v", got, ok, err)
+	}
+	if _, err := os.Stat(path + ".bak"); !os.IsNotExist(err) {
+		t.Fatalf("empty pre-initialization file should not create a last-known-good backup: %v", err)
+	}
+}
