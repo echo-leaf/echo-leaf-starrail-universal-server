@@ -109,4 +109,71 @@ if HOME="$HOME" SUS_HOME="$SUS_HOME" bash "$ROOT/scripts/susctl.sh" unknown >"$T
 fi
 grep -q "Unknown command" "$TMP/susctl-invalid.out" || fail "susctl did not explain an unknown command"
 
+
+# The updater rejects a bad digest before stopping the service or changing its binary.
+UPDATE_HOME="$TMP/update-home"
+UPDATE_SUS="$UPDATE_HOME/sus"
+UPDATE_SCRIPTS="$UPDATE_SUS/scripts"
+mkdir -p "$UPDATE_SCRIPTS"
+printf '#!/usr/bin/env sh\necho old\n' > "$UPDATE_SUS/sus-server"
+printf '#!/usr/bin/env sh\necho new\n' > "$TMP/candidate"
+chmod 700 "$UPDATE_SUS/sus-server" "$TMP/candidate"
+cat > "$UPDATE_SCRIPTS/termux-stop.sh" <<'EOF'
+#!/usr/bin/env bash
+echo stop >> "$CALL_LOG"
+EOF
+cat > "$UPDATE_SCRIPTS/termux-start.sh" <<'EOF'
+#!/usr/bin/env bash
+echo start >> "$CALL_LOG"
+EOF
+chmod 700 "$UPDATE_SCRIPTS/"*.sh
+CALL_LOG="$TMP/update-calls.log"
+old_digest="$(sha256sum "$UPDATE_SUS/sus-server" | awk '{print $1}')"
+if HOME="$UPDATE_HOME" SUS_HOME="$UPDATE_SUS" SUS_BIN="$UPDATE_SUS/sus-server" SUS_SCRIPT_DIR="$UPDATE_SCRIPTS" CALL_LOG="$CALL_LOG" bash "$ROOT/scripts/termux-update.sh" "$TMP/candidate" "$(printf '0%.0s' {1..64})" >"$TMP/update-bad.out" 2>&1; then
+  fail "updater accepted a candidate with the wrong digest"
+fi
+[[ "$(sha256sum "$UPDATE_SUS/sus-server" | awk '{print $1}')" == "$old_digest" ]] || fail "bad digest changed the installed binary"
+[[ ! -e "$CALL_LOG" ]] || fail "bad digest stopped or started the running service"
+
+# A verified update uses graceful stop/start helpers and preserves a verified backup.
+new_digest="$(sha256sum "$TMP/candidate" | awk '{print $1}')"
+HOME="$UPDATE_HOME" SUS_HOME="$UPDATE_SUS" SUS_BIN="$UPDATE_SUS/sus-server" SUS_SCRIPT_DIR="$UPDATE_SCRIPTS" CALL_LOG="$CALL_LOG" bash "$ROOT/scripts/termux-update.sh" "$TMP/candidate" "$new_digest" >"$TMP/update-ok.out" 2>&1
+grep -q '^stop
+ "$CALL_LOG" || fail "updater did not call graceful stop"
+grep -q '^start
+ "$CALL_LOG" || fail "updater did not call start"
+grep -q 'new' "$UPDATE_SUS/sus-server" || fail "updater did not install verified candidate"
+backup_count="$(find "$UPDATE_SUS/backups" -maxdepth 1 -type f -name 'sus-server.*' | wc -l)"
+[[ "$backup_count" -eq 1 ]] || fail "updater did not retain exactly one rollback backup"
+
+# A failed new-version readiness check must restore the old binary before retrying startup.
+ROLLBACK_HOME="$TMP/rollback-home"
+ROLLBACK_SUS="$ROLLBACK_HOME/sus"
+ROLLBACK_SCRIPTS="$ROLLBACK_SUS/scripts"
+mkdir -p "$ROLLBACK_SCRIPTS"
+printf '#!/usr/bin/env sh\necho old\n' > "$ROLLBACK_SUS/sus-server"
+chmod 700 "$ROLLBACK_SUS/sus-server"
+cat > "$ROLLBACK_SCRIPTS/termux-stop.sh" <<'EOF'
+#!/usr/bin/env bash
+exit 0
+EOF
+cat > "$ROLLBACK_SCRIPTS/termux-start.sh" <<'EOF'
+#!/usr/bin/env bash
+count_file="$SUS_HOME/start-count"
+count=0
+[[ ! -f "$count_file" ]] || count="$(cat "$count_file")"
+count=$((count + 1))
+printf '%s\n' "$count" > "$count_file"
+if (( count == 1 )); then
+  grep -q 'new' "$SUS_BIN" && exit 1
+fi
+grep -q 'old' "$SUS_BIN"
+EOF
+chmod 700 "$ROLLBACK_SCRIPTS/"*.sh
+if HOME="$ROLLBACK_HOME" SUS_HOME="$ROLLBACK_SUS" SUS_BIN="$ROLLBACK_SUS/sus-server" SUS_SCRIPT_DIR="$ROLLBACK_SCRIPTS" bash "$ROOT/scripts/termux-update.sh" "$TMP/candidate" "$new_digest" >"$TMP/update-rollback.out" 2>&1; then
+  fail "updater reported success after the candidate failed readiness"
+fi
+grep -q 'old' "$ROLLBACK_SUS/sus-server" || fail "updater failed to restore the old binary"
+[[ "$(cat "$ROLLBACK_SUS/start-count")" -eq 2 ]] || fail "updater did not retry startup after rollback"
+
 echo "Termux helper lifecycle safety tests passed."
