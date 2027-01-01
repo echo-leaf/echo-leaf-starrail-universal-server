@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/echo-leaf/echo-leaf-starrail-universal-server/internal/instance"
+	"github.com/echo-leaf/echo-leaf-starrail-universal-server/internal/instanceruntime"
 	"github.com/echo-leaf/echo-leaf-starrail-universal-server/internal/store"
 	"github.com/echo-leaf/echo-leaf-starrail-universal-server/internal/versioning"
 )
@@ -141,6 +142,17 @@ func TestInstanceRoutesReturnNotFoundAndConflict(t *testing.T) {
 		if recorder.Code != want {
 			t.Fatalf("create attempt %d status=%d body=%s; want %d", i+1, recorder.Code, recorder.Body.String(), want)
 		}
+	}
+}
+
+func TestInstanceRuntimeErrorReportsUnsupportedRuntimeAsConflict(t *testing.T) {
+	recorder := httptest.NewRecorder()
+	writeInstanceRuntimeError(recorder, instanceruntime.ErrUnsupportedRuntime)
+	if recorder.Code != http.StatusConflict {
+		t.Fatalf("status=%d body=%s; want 409", recorder.Code, recorder.Body.String())
+	}
+	if !strings.Contains(recorder.Body.String(), "does not support this device runtime") {
+		t.Fatalf("response must explain runtime incompatibility: %s", recorder.Body.String())
 	}
 }
 
