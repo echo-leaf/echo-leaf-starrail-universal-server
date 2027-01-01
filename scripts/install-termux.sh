@@ -25,12 +25,13 @@ manager_dir="$PREFIX/bin"
 mkdir -p "$scripts_dir" "$manager_dir" "$SUS_HOME/backups"
 chmod 700 "$SUS_HOME" "$scripts_dir"
 stage="$(mktemp -d "$SUS_HOME/.termux-install.XXXXXX")"
-backup="$SUS_HOME/backups/termux-helpers.$(date +%Y%m%d-%H%M%S)"
-mkdir -p "$stage/scripts" "$stage/bin" "$backup"
+backup="$(mktemp -d "$SUS_HOME/backups/termux-helpers.XXXXXX")"
+mkdir -p "$stage/scripts" "$stage/bin"
 committed=0
+backups_ready=0
 
 cleanup() {
-  if (( ! committed )); then
+  if (( ! committed && backups_ready )); then
     for name in termux-start.sh termux-stop.sh termux-status.sh termux-update.sh; do
       if [[ -e "$backup/$name" ]]; then mv -f "$backup/$name" "$scripts_dir/$name"; else rm -f "$scripts_dir/$name"; fi
     done
@@ -56,6 +57,7 @@ for name in termux-start.sh termux-stop.sh termux-status.sh termux-update.sh; do
 done
 [[ ! -e "$manager_dir/susctl" ]] || cp -p "$manager_dir/susctl" "$backup/susctl"
 [[ ! -e "$SUS_HOME/manifest.json" ]] || cp -p "$SUS_HOME/manifest.json" "$backup/manifest.json"
+backups_ready=1
 
 mv -f "$stage/scripts/termux-start.sh" "$scripts_dir/termux-start.sh"
 mv -f "$stage/scripts/termux-stop.sh" "$scripts_dir/termux-stop.sh"
