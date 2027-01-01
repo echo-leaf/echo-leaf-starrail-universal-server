@@ -167,6 +167,10 @@ func validateReadinessAddress(address string) error {
 	if err != nil || strings.TrimSpace(host) == "" {
 		return errors.New("must be a host:port address")
 	}
+	ip := net.ParseIP(host)
+	if !strings.EqualFold(host, "localhost") && (ip == nil || !ip.IsLoopback()) {
+		return errors.New("must target localhost or a loopback IP address")
+	}
 	port, err := strconv.Atoi(portText)
 	if err != nil || port < 1 || port > 65535 {
 		return errors.New("port must be between 1 and 65535")
