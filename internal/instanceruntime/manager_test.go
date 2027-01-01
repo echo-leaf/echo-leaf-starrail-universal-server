@@ -2,6 +2,7 @@ package instanceruntime
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net"
 	"net/http"
@@ -590,5 +591,84 @@ func TestStartReportsMissingEngineExecutePermission(t *testing.T) {
 	}
 	if fake.Snapshot().Running {
 		t.Fatal("process factory should not run when executable permissions are invalid")
+	}
+}
+
+
+
+type failOnceProfiles struct {
+	store.Profiles
+	fail atomic.Bool
+}
+
+func (s *failOnceProfiles) Put(id string, value json.RawMessage) error {
+	if s.fail.CompareAndSwap(true, false) {
+		return errors.New("injected persistence failure")
+	}
+	return s.Profiles.Put(id, value)
+}
+
+func TestStopStopsOwnedProcessWhenDesiredStatePersistenceFails(t *testing.T) {
+	data, err := store.NewJSON(filepath.Join(t.TempDir(), "store.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	failingStore := &failOnceProfiles{Profiles: data}
+	instances, err := instance.NewRepository(failingStore)
+	if err != nil {
+		t.Fatal(err)
+	}
+	profiles, err := engineprofile.NewRepository(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	root := t.TempDir()
+	profileRoot := filepath.Join(root, "demo-engine")
+	if err := os.MkdirAll(profileRoot, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(profileRoot, "engine"), []byte("placeholder"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	profile := engineprofile.Profile{
+		SchemaVersion: 1,
+		ID:            "demo-engine",
+		Version:       "1.0.0",
+		License:       "MIT",
+		Runtime:       engineprofile.Runtime{GOOS: []string{runtime.GOOS}, GOARCH: []string{runtime.GOARCH}},
+		Artifact:      engineprofile.Artifact{URL: "https://example.org/engine.tar.gz", Revision: "v1.0.0", SHA256: strings.Repeat("a", 64)},
+		Launch:        engineprofile.Launch{Executable: "engine"},
+		Readiness:     engineprofile.Readiness{Kind: "process", TimeoutSeconds: 10},
+		Stop:          engineprofile.StopPolicy{TimeoutSeconds: 10},
+	}
+	if _, err := profiles.Create(profile); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := instances.Create("world-1", "World One", profile.ID); err != nil {
+		t.Fatal(err)
+	}
+	manager, err := New(instances, profiles, root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fake := &fakeProcess{}
+	manager.newProcess = func(supervisor.Config) (process, error) { return fake, nil }
+	if err := manager.Start("world-1"); err != nil {
+		t.Fatalf("start instance: %v", err)
+	}
+
+	failingStore.fail.Store(true)
+	if err := manager.Stop("world-1"); err == nil || !strings.Contains(err.Error(), "injected persistence failure") {
+		t.Fatalf("Stop error=%v; want the injected persistence failure to be reported", err)
+	}
+	if fake.Snapshot().Running {
+		t.Fatal("owned process remained running after desired-state persistence failed")
+	}
+	record, err := instances.Get("world-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if record.Desired != instance.DesiredStopped || record.Observed != instance.StateStopped {
+		t.Fatalf("stop did not reconcile persisted state after retry: %#v", record)
 	}
 }
