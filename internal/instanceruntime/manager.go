@@ -175,13 +175,7 @@ func (m *Manager) Start(id string) error {
 	}
 	currentRecord, recordErr := m.instances.Get(id)
 	if recordErr != nil {
-		stopTimeout := 5 * time.Second
-	if recordErr == nil {
-		if profile, err := m.profiles.Get(record.ProfileID); err == nil && profile.Stop.TimeoutSeconds > 0 {
-			stopTimeout = time.Duration(profile.Stop.TimeoutSeconds) * time.Second
-		}
-	}
-	stopErr := proc.Stop(stopTimeout)
+		stopErr := proc.Stop(5 * time.Second)
 		observed := instance.StateCrashed
 		if !proc.Snapshot().Running {
 			delete(m.processes, id)
@@ -326,7 +320,13 @@ func (m *Manager) Stop(id string) error {
 	if _, err := m.instances.SetObserved(id, instance.StateStopping, ""); err != nil {
 		stopErrors = append(stopErrors, fmt.Errorf("mark instance stopping: %w", err))
 	}
-	stopErr := proc.Stop(5 * time.Second)
+	stopTimeout := 5 * time.Second
+	if recordErr == nil {
+		if profile, err := m.profiles.Get(record.ProfileID); err == nil && profile.Stop.TimeoutSeconds > 0 {
+			stopTimeout = time.Duration(profile.Stop.TimeoutSeconds) * time.Second
+		}
+	}
+	stopErr := proc.Stop(stopTimeout)
 	if stopErr != nil {
 		stopErrors = append(stopErrors, fmt.Errorf("stop instance process: %w", stopErr))
 	}
