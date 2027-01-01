@@ -594,8 +594,6 @@ func TestStartReportsMissingEngineExecutePermission(t *testing.T) {
 	}
 }
 
-
-
 type failOnceProfiles struct {
 	store.Profiles
 	fail atomic.Bool
