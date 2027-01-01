@@ -6,6 +6,7 @@ SCRIPT_DIR="${SUS_SCRIPT_DIR:-$SUS_HOME/scripts}"
 START="$SCRIPT_DIR/termux-start.sh"
 STOP="$SCRIPT_DIR/termux-stop.sh"
 STATUS="$SCRIPT_DIR/termux-status.sh"
+UPDATE="$SCRIPT_DIR/termux-update.sh"
 LOG_FILE="$SUS_HOME/logs/sus.log"
 
 usage() {
@@ -18,6 +19,7 @@ Usage:
   susctl stop        Stop SUS gracefully
   susctl restart     Stop safely, then start
   susctl logs [N]    Follow the last N log lines (default: 80)
+  susctl update FILE SHA256  Verify, back up, and safely replace SUS
   susctl help        Show this help
 
 The manager never force-kills a process. If identity checks fail, inspect
