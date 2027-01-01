@@ -207,11 +207,23 @@ func (m *Manager) Start(id string) error {
 		return fmt.Errorf("instance did not become ready: %w", readinessErr)
 	}
 	if _, err := m.instances.SetObserved(id, instance.StateRunning, ""); err != nil {
-		_ = proc.Stop(5 * time.Second)
-		delete(m.processes, id)
-		_, _ = m.instances.SetObserved(id, instance.StateCrashed, err.Error())
+		stopErr := proc.Stop(5 * time.Second)
+		observed := instance.StateCrashed
+		if !proc.Snapshot().Running {
+			delete(m.processes, id)
+		} else {
+			// Keep ownership and monitoring if persistence failed and the
+			// process could not actually be stopped.
+			observed = instance.StateUnhealthy
+			go m.monitorInstance(id, proc, profile.Readiness)
+		}
+		_, stateErr := m.instances.SetObserved(id, observed, err.Error())
 		m.mu.Unlock()
-		return fmt.Errorf("record running instance: %w", err)
+		return errors.Join(
+			fmt.Errorf("record running instance: %w", err),
+			wrapOptionalError("stop process after running-state persistence failure", stopErr),
+			wrapOptionalError("record process state after running-state persistence failure", stateErr),
+		)
 	}
 	go m.monitorInstance(id, proc, profile.Readiness)
 	m.mu.Unlock()
