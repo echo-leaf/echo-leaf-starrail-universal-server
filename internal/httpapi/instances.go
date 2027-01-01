@@ -199,6 +199,14 @@ func writeInstanceRuntimeError(w http.ResponseWriter, err error) {
 	case errors.Is(err, instanceruntime.ErrUnsupportedRuntime):
 		writeJSON(w, http.StatusConflict, map[string]string{"error": "engine profile does not support this device runtime"})
 	default:
-		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "instance runtime operation failed"})
+		// Runtime start failures often originate from operator-controlled engine
+		// installation details (missing binary, execute permission, failed
+		// readiness probe). Keep the server-error status for unexpected failures,
+		// but return the underlying detail to authenticated callers so they can
+		// diagnose the cause without scraping server logs.
+		writeJSON(w, http.StatusInternalServerError, map[string]string{
+			"error":  "instance runtime operation failed",
+			"detail": err.Error(),
+		})
 	}
 }
