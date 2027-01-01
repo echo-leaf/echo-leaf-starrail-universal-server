@@ -25,7 +25,7 @@ The roadmap is mobile-host-first and evidence-based. SUS is a hosting/control pl
 - [ ] Separately test Linux ARM64 inside an ARM64 PRoot distribution.
 - [ ] Confirm the service stays attached to the active PRoot session and shuts down cleanly.
 - [x] Add native Termux start/stop helpers with local health verification, private token generation, optional wake-lock acquisition, and graceful SIGTERM shutdown; document Vivo/Android background settings in `docs/ANDROID-TERMUX-RUNBOOK.md`.
-- [ ] Document which binary belongs to which runtime; do not label Linux/glibc as native Android.
+- [x] Document native Android/Termux versus Linux/PRoot binary selection and the tested Vivo deployment layout in `docs/ANDROID-TERMUX-RUNBOOK.md`.
 
 ## Stage 2 — Mobile process hosting
 - [x] Add durable per-instance desired/observed state, restart-recovery marking, and bearer-token-protected metadata routes; implementation and tests are under review in PR #3.
@@ -46,8 +46,12 @@ The roadmap is mobile-host-first and evidence-based. SUS is a hosting/control pl
 - [x] Keep readiness probes outside the manager lock; cancel pending startup immediately on stop/shutdown and cover the race with tests.
 - [x] Reject engine binaries without execute permission before process creation, with an actionable Android/Termux diagnostic.
 - [x] Integrate profile-driven readiness probes and startup timeouts; process-alive is not confused with engine-ready.
-- [x] Execute the demo-engine start/status/health/stop test on the user's Android 14 / Termux ARM64 device; a separate lock-screen survival check also passed for the observed session.
-- [ ] Test foreground/background behavior and recovery on named Android versions and vendors.
+- [x] Execute the demo-engine start/status/health/stop test on the Vivo Android 14 / Termux ARM64 device; multi-hour lock-screen/background survival observations also passed.
+- [x] Execute a full per-instance lifecycle test on the Vivo: profile/instance creation, start/readiness/runtime inspection, stop, and child exit verification.
+- [x] Execute controlled SUS SIGKILL recovery validation while an instance was running: surviving child process remained healthy, restarted SUS marked the record `recovery_required`, and runtime inspection rejected ownership with HTTP 409; formal SUS on port 8787 remained healthy.
+- [x] Add a read-only Termux status helper for PID identity, health, runtime diagnostics, filesystem capacity, engine-root presence, and authenticated instance inventory.
+- [ ] Complete a 30-minute continuous-run soak test and a full Android device reboot/recovery test on the Vivo.
+- [ ] Test foreground/background behavior and recovery on additional named Android versions and vendors.
 
 ## Stage 2.5 — Declarative engine profiles (new priority)
 - [x] Define a versioned engine-profile schema: runtime, dependencies, ABI, files, checksums, data paths, launch args, readiness probe, stop policy and license metadata (metadata model and validation only).
