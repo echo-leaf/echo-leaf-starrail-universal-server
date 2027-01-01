@@ -171,14 +171,16 @@ func (m *Manager) Start(id string) error {
 	currentRecord, recordErr := m.instances.Get(id)
 	if recordErr != nil {
 		stopErr := proc.Stop(5 * time.Second)
+		observed := instance.StateCrashed
 		if !proc.Snapshot().Running {
 			delete(m.processes, id)
 		} else {
 			// The process is still owned and alive; keep monitoring it even
 			// though startup could not confirm its persisted instance record.
+			observed = instance.StateUnhealthy
 			go m.monitorInstance(id, proc, profile.Readiness)
 		}
-		_, stateErr := m.instances.SetObserved(id, instance.StateCrashed, recordErr.Error())
+		_, stateErr := m.instances.SetObserved(id, observed, recordErr.Error())
 		m.mu.Unlock()
 		return errors.Join(
 			fmt.Errorf("reload instance after readiness: %w", recordErr),
