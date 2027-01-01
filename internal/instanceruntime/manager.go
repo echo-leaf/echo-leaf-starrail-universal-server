@@ -451,6 +451,19 @@ func (m *Manager) monitorInstance(id string, proc process, readiness engineprofi
 				m.mu.Unlock()
 				continue
 			}
+			if record.Desired == instance.DesiredStopped {
+				// Desired state can be changed through the API independently of
+				// the runtime endpoints. Reconcile it here instead of abandoning
+				// monitoring while leaving an owned process alive.
+				m.mu.Unlock()
+				stopErr := m.Stop(id)
+				if stopErr == nil || !proc.Snapshot().Running {
+					return
+				}
+				// If stopping failed and the process is still alive, retain this
+				// monitor so a later health interval can retry the stop.
+				continue
+			}
 			if record.Desired != instance.DesiredRunning {
 				m.mu.Unlock()
 				return
