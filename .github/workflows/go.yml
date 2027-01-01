@@ -22,7 +22,7 @@ jobs:
         uses: actions/checkout@v4
       - name: Validate Termux helper shell syntax
         shell: bash
-        run: bash -n scripts/termux-start.sh scripts/termux-stop.sh scripts/termux-status.sh
+        run: bash -n scripts/termux-start.sh scripts/termux-stop.sh scripts/termux-status.sh scripts/susctl.sh
       - name: Test Termux helper lifecycle safety
         shell: bash
         run: bash scripts/test-termux-helpers.sh
