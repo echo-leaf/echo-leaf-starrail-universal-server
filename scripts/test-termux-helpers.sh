@@ -101,4 +101,12 @@ if HOME="$HOME" SUS_HOME="$SUS_HOME" SUS_BIN="$SUS_BIN" PATH="$STATUS_CURL_DIR:$
 fi
 grep -q "health endpoint did not respond" "$TMP/status-fail.out" || fail "status helper did not explain failed health check"
 
+# The unified manager exposes a concise help entry and rejects unknown actions.
+HOME="$HOME" SUS_HOME="$SUS_HOME" bash "$ROOT/scripts/susctl.sh" help >"$TMP/susctl-help.out" 2>&1
+grep -q "susctl restart" "$TMP/susctl-help.out" || fail "susctl help omitted restart command"
+if HOME="$HOME" SUS_HOME="$SUS_HOME" bash "$ROOT/scripts/susctl.sh" unknown >"$TMP/susctl-invalid.out" 2>&1; then
+  fail "susctl accepted an unknown command"
+fi
+grep -q "Unknown command" "$TMP/susctl-invalid.out" || fail "susctl did not explain an unknown command"
+
 echo "Termux helper lifecycle safety tests passed."
