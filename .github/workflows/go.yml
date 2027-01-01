@@ -64,11 +64,12 @@ jobs:
         run: |
           mkdir -p dist
           go build -trimpath -ldflags="-s -w" -o dist/sus-linux-arm64 ./cmd/server
+          (cd dist && sha256sum sus-linux-arm64 > sus-linux-arm64.sha256)
       - name: Upload Linux ARM64 artifact
         uses: actions/upload-artifact@v4
         with:
           name: sus-linux-arm64
-          path: dist/sus-linux-arm64
+          path: dist/sus-linux-arm64*
           if-no-files-found: error
           retention-days: 30
 
@@ -119,10 +120,11 @@ jobs:
         run: |
           mkdir -p dist
           go build -trimpath -ldflags="-s -w" -o dist/sus-android-${{ matrix.arch }} ./cmd/server
+          (cd dist && sha256sum "sus-android-${{ matrix.arch }}" > "sus-android-${{ matrix.arch }}.sha256")
       - name: Upload Android artifact
         uses: actions/upload-artifact@v4
         with:
           name: sus-android-${{ matrix.arch }}
-          path: dist/sus-android-${{ matrix.arch }}
+          path: dist/sus-android-${{ matrix.arch }}*
           if-no-files-found: error
           retention-days: 30
