@@ -124,7 +124,7 @@ grep -q "Unknown command" "$TMP/susctl-invalid.out" || fail "susctl did not expl
 mkdir -p "$SUS_HOME/scripts"
 cat > "$SUS_HOME/scripts/termux-update.sh" <<'EOF'
 #!/usr/bin/env bash
-printf '%s\\n' "$@" > "$UPDATE_ARGS_FILE"
+printf '%s\n' "$@" > "$UPDATE_ARGS_FILE"
 EOF
 chmod 700 "$SUS_HOME/scripts/termux-update.sh"
 UPDATE_ARGS_FILE="$TMP/susctl-update-args.out" HOME="$HOME" SUS_HOME="$SUS_HOME" bash "$ROOT/scripts/susctl.sh" update "$TMP/candidate" "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
