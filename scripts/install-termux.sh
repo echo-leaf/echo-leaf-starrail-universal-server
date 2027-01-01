@@ -51,7 +51,9 @@ cp "${sources[4]}" "$stage/bin/susctl"
 cp "${sources[5]}" "$stage/manifest.json"
 chmod 700 "$stage/scripts/"*.sh "$stage/bin/susctl"
 chmod 600 "$stage/manifest.json"
-bash -n "$stage/scripts/"*.sh "$stage/bin/susctl"
+for script in "$stage/scripts/"*.sh "$stage/bin/susctl"; do
+  bash -n "$script"
+done
 
 for name in termux-start.sh termux-stop.sh termux-status.sh termux-update.sh; do
   [[ ! -e "$scripts_dir/$name" ]] || cp -p "$scripts_dir/$name" "$backup/$name"
