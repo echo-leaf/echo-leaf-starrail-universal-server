@@ -1222,7 +1222,6 @@ func TestStartRetainsProcessWhenRunningStatePersistenceFailsAndStopDoesNotStop(t
 	}
 }
 
-
 func TestManagerCloseIsIdempotentAndRejectsNewStarts(t *testing.T) {
 	manager, _, _, _ := setupRuntime(t)
 
