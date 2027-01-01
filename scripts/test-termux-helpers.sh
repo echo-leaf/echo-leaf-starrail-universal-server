@@ -188,4 +188,27 @@ fi
 grep -q 'old' "$ROLLBACK_SUS/sus-server" || fail "updater failed to restore the old binary"
 [[ "$(cat "$ROLLBACK_SUS/start-count")" -eq 2 ]] || fail "updater did not retry startup after rollback"
 
+
+# The installer refreshes helpers and the manifest without touching the live binary or token.
+INSTALL_HOME="$TMP/install-home"
+INSTALL_SUS="$INSTALL_HOME/sus"
+INSTALL_PREFIX="$TMP/install-prefix"
+mkdir -p "$INSTALL_SUS/scripts" "$INSTALL_PREFIX/bin"
+printf 'live-binary-must-stay\n' > "$INSTALL_SUS/sus-server"
+printf 'private-token-must-stay\n' > "$INSTALL_SUS/control-token"
+printf 'old-start-helper\n' > "$INSTALL_SUS/scripts/termux-start.sh"
+printf 'old-manager\n' > "$INSTALL_PREFIX/bin/susctl"
+HOME="$INSTALL_HOME" SUS_HOME="$INSTALL_SUS" PREFIX="$INSTALL_PREFIX" bash "$ROOT/scripts/install-termux.sh" >"$TMP/install.out" 2>&1
+grep -q 'live-binary-must-stay' "$INSTALL_SUS/sus-server" || fail "installer modified the live SUS binary"
+grep -q 'private-token-must-stay' "$INSTALL_SUS/control-token" || fail "installer modified the private API token"
+grep -q 'SUS version manifest' "$INSTALL_SUS/scripts/termux-start.sh" || fail "installer did not install the current start helper"
+cmp "$ROOT/internal/versioning/manifest.json" "$INSTALL_SUS/manifest.json" >/dev/null || fail "installer did not install the repository manifest"
+backup_dir="$(find "$INSTALL_SUS/backups" -maxdepth 1 -type d -name 'termux-helpers.*' | head -n 1)"
+[[ -n "$backup_dir" ]] || fail "installer did not preserve existing helper backups"
+grep -q 'old-start-helper' "$backup_dir/termux-start.sh" || fail "installer backup did not preserve the previous helper"
+grep -q 'old-manager' "$backup_dir/susctl" || fail "installer backup did not preserve the previous manager"
+HOME="$INSTALL_HOME" SUS_HOME="$INSTALL_SUS" PREFIX="$INSTALL_PREFIX" bash "$ROOT/scripts/install-termux.sh" >"$TMP/install-again.out" 2>&1
+grep -q 'live-binary-must-stay' "$INSTALL_SUS/sus-server" || fail "re-running installer modified the live SUS binary"
+[[ -s "$INSTALL_SUS/manifest.json" ]] || fail "re-running installer removed the manifest"
+
 echo "Termux helper lifecycle safety tests passed."
