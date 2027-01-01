@@ -124,6 +124,18 @@ The instance runtime requires an engine to be installed manually beneath `$HOME/
 
 If SUS itself is killed while an engine is running, that engine may remain alive as an orphan. On restart, SUS marks its old instance record `recovery_required` and refuses to claim ownership of the old PID. The operator must inspect and handle any surviving process separately. This conservative behavior was verified on the Vivo device.
 
-## 7. What this runbook does not claim
+## 7. Isolated candidate smoke test
+
+From the existing repository checkout in Termux, run:
+
+```sh
+bash scripts/validate-termux-candidate.sh
+```
+
+The script fetches the current `feature/instance-repository` branch into a temporary detached Git worktree, builds a separate Android ARM64 candidate, and starts it on loopback port 8799 with temporary data, engine directories, manifest, and a newly generated private token. It checks health, Android/Termux runtime diagnostics, unauthenticated rejection, and authenticated read-only instance/profile endpoints. It then stops the candidate and removes its temporary worktree. It does not change the current checkout, the installed SUS binary, the production token, or production data. If the existing service on 8787 is healthy, it verifies that it remains healthy after the candidate test.
+
+This is a control-plane smoke test, not a real engine compatibility or long-duration performance test. It requires Git, Go, and curl in native Termux and uses port 8799 temporarily.
+
+## 8. What this runbook does not claim
 
 This setup proves the tested SUS build and independent Demo Engine can run under native Termux on this specific Vivo Android 14 / ARM64 phone. It does not prove support for every Android device, arbitrary third-party engines, any real game client, or any proprietary game protocol. Android ABI cross-builds are not runtime tests. Boot auto-start, automatic crash restart, and full-device reboot recovery remain future work.
