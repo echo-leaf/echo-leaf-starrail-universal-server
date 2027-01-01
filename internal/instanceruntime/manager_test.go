@@ -322,22 +322,19 @@ func TestManagerMonitorRetriesTransientInstanceReadFailure(t *testing.T) {
 	// monitor must retry rather than silently stop monitoring this instance.
 	failingStore.failGet.Store(true)
 	healthy.Store(false)
-	deadline := time.Now().Add(2 * time.Second)
-	for time.Now().Before(deadline) {
-		record, err := instances.Get("world-1")
-		if err != nil {
-			t.Fatal(err)
-		}
-		if record.Observed == instance.StateUnhealthy {
-			if err := manager.Stop("world-1"); err != nil {
-				t.Fatal(err)
-			}
-			return
-		}
-		time.Sleep(5 * time.Millisecond)
+	// Allow multiple monitor intervals without performing a competing read
+	// through the injected store, so the one-shot failure is consumed by the monitor.
+	time.Sleep(100 * time.Millisecond)
+	record, err := instances.Get("world-1")
+	if err != nil {
+		t.Fatal(err)
 	}
-	record, _ := instances.Get("world-1")
-	t.Fatalf("monitor did not recover from transient repository read failure; observed=%s", record.Observed)
+	if record.Observed != instance.StateUnhealthy {
+		t.Fatalf("monitor did not recover from transient repository read failure; observed=%s", record.Observed)
+	}
+	if err := manager.Stop("world-1"); err != nil {
+		t.Fatal(err)
+	}
 }
 
 func TestManagerRecordsUnhealthyWhenReadinessTimesOut(t *testing.T) {
