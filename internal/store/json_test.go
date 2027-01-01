@@ -361,12 +361,15 @@ func TestJSONPutInitializesExistingEmptyStore(t *testing.T) {
 		t.Fatalf("reload initialized store: %v", err)
 	}
 	got, ok, err := reloaded.Get("p1")
+	if err != nil || !ok {
+		t.Fatalf("reloaded value = %s, ok=%v, err=%v", got, ok, err)
+	}
 	var decoded map[string]bool
 	if err := json.Unmarshal(got, &decoded); err != nil {
 		t.Fatalf("decode reloaded value %s: %v", got, err)
 	}
-	if err != nil || !ok || !decoded["initialized"] {
-		t.Fatalf("reloaded value = %s, ok=%v, err=%v", got, ok, err)
+	if !decoded["initialized"] {
+		t.Fatalf("reloaded value = %s, want initialized=true", got)
 	}
 	if _, err := os.Stat(path + ".bak"); !os.IsNotExist(err) {
 		t.Fatalf("empty pre-initialization file should not create a last-known-good backup: %v", err)
