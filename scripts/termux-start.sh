@@ -99,6 +99,19 @@ if [[ -f "$PID_FILE" ]]; then
   rm -f "$PID_FILE"
 fi
 
+# Keep bounded historical logs when SUS is next launched. The active process
+# is checked above before rotation, and the lifecycle lock prevents a second
+# launcher from racing this operation.
+if [[ -f "$LOG_FILE" ]]; then
+  log_size="$(wc -c < "$LOG_FILE")"
+  if [[ "$log_size" =~ ^[0-9]+$ ]] && (( log_size >= 2097152 )); then
+    rm -f "$LOG_FILE.3"
+    [[ ! -e "$LOG_FILE.2" ]] || mv -f "$LOG_FILE.2" "$LOG_FILE.3"
+    [[ ! -e "$LOG_FILE.1" ]] || mv -f "$LOG_FILE.1" "$LOG_FILE.2"
+    mv -f "$LOG_FILE" "$LOG_FILE.1"
+    chmod 600 "$LOG_FILE.1"
+  fi
+fi
 nohup env SUS_ADDR="$SUS_ADDR" SUS_DATA_DIR="$SUS_DATA_DIR" SUS_MANIFEST="$SUS_MANIFEST" SUS_ENGINE_ROOT="$SUS_ENGINE_ROOT" SUS_CONTROL_TOKEN="$SUS_CONTROL_TOKEN" "$SUS_BIN" >>"$LOG_FILE" 2>&1 </dev/null &
 pid=$!
 printf '%s\n' "$pid" > "$PID_FILE"
