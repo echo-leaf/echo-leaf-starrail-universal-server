@@ -28,11 +28,15 @@ mkdir -p "$SUS_DATA_DIR" "$SUS_ENGINE_ROOT" "$LOG_DIR"
 chmod 700 "$SUS_HOME" "$SUS_DATA_DIR" "$SUS_ENGINE_ROOT" "$LOG_DIR"
 
 # mkdir is atomic: prevent two launchers from racing and starting duplicate servers.
-if ! mkdir "$LOCK_DIR" 2>/dev/null; then
-  echo "Another SUS start/stop operation is already in progress." >&2
-  exit 1
+if [[ "${SUS_UPDATE_IN_PROGRESS:-0}" == "1" ]]; then
+  [[ -d "$LOCK_DIR" ]] || { echo "Updater lifecycle lock is missing; refusing to proceed." >&2; exit 1; }
+else
+  if ! mkdir "$LOCK_DIR" 2>/dev/null; then
+    echo "Another SUS start/stop operation is already in progress." >&2
+    exit 1
+  fi
+  trap 'rmdir "$LOCK_DIR" 2>/dev/null || true' EXIT
 fi
-trap 'rmdir "$LOCK_DIR" 2>/dev/null || true' EXIT
 
 process_argv0() {
   local argv0=""
