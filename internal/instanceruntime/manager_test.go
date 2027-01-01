@@ -884,7 +884,6 @@ func TestStartStopsProcessWhenInstanceReloadAfterReadinessFails(t *testing.T) {
 	}
 }
 
-
 func TestStopRetainsOwnershipWhenStopReturnsNilButProcessIsRunning(t *testing.T) {
 	manager, instances, _, _ := setupRuntime(t)
 	fake := &noOpStopProcess{fakeProcess: &fakeProcess{}}
