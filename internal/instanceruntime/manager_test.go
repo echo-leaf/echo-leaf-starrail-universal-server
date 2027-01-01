@@ -27,6 +27,7 @@ type fakeProcess struct {
 	running  bool
 	startErr error
 	stopErr  error
+	stopWait time.Duration
 	done     chan struct{}
 	once     sync.Once
 }
@@ -42,8 +43,9 @@ func (p *fakeProcess) Start() error {
 	return nil
 }
 
-func (p *fakeProcess) Stop(time.Duration) error {
+func (p *fakeProcess) Stop(timeout time.Duration) error {
 	p.mu.Lock()
+	p.stopWait = timeout
 	p.running = false
 	p.mu.Unlock()
 	p.finish()
@@ -123,6 +125,24 @@ func setupRuntime(t *testing.T, readinessOverride ...engineprofile.Readiness) (*
 		t.Fatal(err)
 	}
 	return manager, instances, profiles, root
+}
+
+func TestStopUsesProfileStopTimeout(t *testing.T) {
+	manager, _, _, _ := setupRuntime(t)
+	fake := &fakeProcess{}
+	manager.newProcess = func(supervisor.Config) (process, error) { return fake, nil }
+	if err := manager.Start("world-1"); err != nil {
+		t.Fatal(err)
+	}
+	if err := manager.Stop("world-1"); err != nil {
+		t.Fatal(err)
+	}
+	fake.mu.Lock()
+	got := fake.stopWait
+	fake.mu.Unlock()
+	if want := 10 * time.Second; got != want {
+		t.Fatalf("process stop timeout=%s, want profile policy %s", got, want)
+	}
 }
 
 func TestResolveConfigRejectsUnsupportedRuntime(t *testing.T) {
