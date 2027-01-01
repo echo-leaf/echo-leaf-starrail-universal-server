@@ -128,6 +128,10 @@ func main() {
 		Addr:              addr,
 		Handler:           httpapi.NewWithRuntime(profiles, manifest, engine, controlToken, instances, engineProfiles, instanceRuntime),
 		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       15 * time.Second,
+		WriteTimeout:      30 * time.Second,
+		IdleTimeout:       60 * time.Second,
+		MaxHeaderBytes:    1 << 20,
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
