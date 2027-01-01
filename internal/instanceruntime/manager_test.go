@@ -332,6 +332,18 @@ func TestManagerMonitorRetriesTransientInstanceReadFailure(t *testing.T) {
 	if record.Observed != instance.StateUnhealthy {
 		t.Fatalf("monitor did not recover from transient repository read failure; observed=%s", record.Observed)
 	}
+	// Also verify that an exited process is eventually reconciled when the
+	// first repository read after its Done notification fails.
+	failingStore.failGet.Store(true)
+	fake.exit()
+	time.Sleep(100 * time.Millisecond)
+	record, err = instances.Get("world-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if record.Observed != instance.StateCrashed {
+		t.Fatalf("exit reconciliation did not retry transient repository read failure; observed=%s", record.Observed)
+	}
 	if err := manager.Stop("world-1"); err != nil {
 		t.Fatal(err)
 	}
