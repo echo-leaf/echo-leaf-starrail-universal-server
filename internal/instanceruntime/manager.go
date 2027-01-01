@@ -170,8 +170,17 @@ func (m *Manager) Start(id string) error {
 	}
 	currentRecord, recordErr := m.instances.Get(id)
 	if recordErr != nil {
+		stopErr := proc.Stop(5 * time.Second)
+		if !proc.Snapshot().Running {
+			delete(m.processes, id)
+		}
+		_, stateErr := m.instances.SetObserved(id, instance.StateCrashed, recordErr.Error())
 		m.mu.Unlock()
-		return fmt.Errorf("reload instance after readiness: %w", recordErr)
+		return errors.Join(
+			fmt.Errorf("reload instance after readiness: %w", recordErr),
+			wrapOptionalError("stop process after instance reload failure", stopErr),
+			wrapOptionalError("record crashed instance after reload failure", stateErr),
+		)
 	}
 	if currentRecord.Desired != instance.DesiredRunning {
 		m.mu.Unlock()
@@ -212,24 +221,32 @@ func (m *Manager) Stop(id string) error {
 		cancel()
 	}
 
-	record, err := m.instances.Get(id)
-	if err != nil {
-		return fmt.Errorf("load instance: %w", err)
-	}
 	proc, exists := m.processes[id]
+	record, recordErr := m.instances.Get(id)
+	if recordErr != nil {
+		if !exists {
+			return fmt.Errorf("load instance: %w", recordErr)
+		}
+	}
+	var stopErrors []error
+	if recordErr != nil {
+		stopErrors = append(stopErrors, fmt.Errorf("load instance: %w", recordErr))
+	}
 	if !exists {
 		if record.Observed == instance.StateCreated || record.Observed == instance.StateStopped ||
 			record.Observed == instance.StateCrashed || record.Observed == instance.StateRecoveryRequired ||
 			record.Observed == instance.StateOrphaned {
 			_, err := m.instances.SetDesired(id, instance.DesiredStopped)
-			return err
+			return errors.Join(errors.Join(stopErrors...), err)
+		}
+		if len(stopErrors) > 0 {
+			return errors.Join(stopErrors...)
 		}
 		return ErrNotManaged
 	}
 
 	// A failed state write must not leave a process owned by this manager
 	// running. Record errors, but continue through the actual stop operation.
-	var stopErrors []error
 	_, desiredErr := m.instances.SetDesired(id, instance.DesiredStopped)
 	if desiredErr != nil {
 		stopErrors = append(stopErrors, fmt.Errorf("set desired state: %w", desiredErr))
@@ -237,7 +254,7 @@ func (m *Manager) Stop(id string) error {
 	snapshot := proc.Snapshot()
 	if !snapshot.Running {
 		delete(m.processes, id)
-		if record.Observed != instance.StateCrashed && record.Observed != instance.StateStopped {
+		if recordErr == nil && record.Observed != instance.StateCrashed && record.Observed != instance.StateStopped {
 			if _, err := m.instances.SetObserved(id, instance.StateCrashed, processExitReason(snapshot)); err != nil {
 				stopErrors = append(stopErrors, fmt.Errorf("record exited instance: %w", err))
 			}
@@ -257,10 +274,23 @@ func (m *Manager) Stop(id string) error {
 		stopErrors = append(stopErrors, fmt.Errorf("mark instance stopping: %w", err))
 	}
 	stopErr := proc.Stop(5 * time.Second)
-	delete(m.processes, id)
 	if stopErr != nil {
 		stopErrors = append(stopErrors, fmt.Errorf("stop instance process: %w", stopErr))
 	}
+	if proc.Snapshot().Running {
+		if stopErr == nil {
+			stopErrors = append(stopErrors, errors.New("process remains running after stop returned successfully"))
+		}
+		// Keep ownership so a later Stop can retry; never report a live
+		// process as stopped or forget the only handle capable of stopping it.
+		if desiredErr != nil {
+			if _, err := m.instances.SetDesired(id, instance.DesiredStopped); err != nil {
+				stopErrors = append(stopErrors, fmt.Errorf("retry desired stopped state: %w", err))
+			}
+		}
+		return errors.Join(stopErrors...)
+	}
+	delete(m.processes, id)
 	if desiredErr != nil {
 		if _, err := m.instances.SetDesired(id, instance.DesiredStopped); err != nil {
 			stopErrors = append(stopErrors, fmt.Errorf("retry desired stopped state: %w", err))
@@ -274,6 +304,13 @@ func (m *Manager) Stop(id string) error {
 		stopErrors = append(stopErrors, fmt.Errorf("record stopped instance: %w", err))
 	}
 	return errors.Join(stopErrors...)
+}
+
+func wrapOptionalError(operation string, err error) error {
+	if err == nil {
+		return nil
+	}
+	return fmt.Errorf("%s: %w", operation, err)
 }
 
 func waitForReadiness(ctx context.Context, readiness engineprofile.Readiness, proc process) error {
