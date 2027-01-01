@@ -138,10 +138,8 @@ fi
 # A verified update uses graceful stop/start helpers and preserves a verified backup.
 new_digest="$(sha256sum "$TMP/candidate" | awk '{print $1}')"
 HOME="$UPDATE_HOME" SUS_HOME="$UPDATE_SUS" SUS_BIN="$UPDATE_SUS/sus-server" SUS_SCRIPT_DIR="$UPDATE_SCRIPTS" CALL_LOG="$CALL_LOG" bash "$ROOT/scripts/termux-update.sh" "$TMP/candidate" "$new_digest" >"$TMP/update-ok.out" 2>&1
-grep -q '^stop
- "$CALL_LOG" || fail "updater did not call graceful stop"
-grep -q '^start
- "$CALL_LOG" || fail "updater did not call start"
+grep -Fx stop "$CALL_LOG" >/dev/null || fail "updater did not call graceful stop"
+grep -Fx start "$CALL_LOG" >/dev/null || fail "updater did not call start"
 grep -q 'new' "$UPDATE_SUS/sus-server" || fail "updater did not install verified candidate"
 backup_count="$(find "$UPDATE_SUS/backups" -maxdepth 1 -type f -name 'sus-server.*' | wc -l)"
 [[ "$backup_count" -eq 1 ]] || fail "updater did not retain exactly one rollback backup"
