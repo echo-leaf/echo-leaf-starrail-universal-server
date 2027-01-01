@@ -173,6 +173,10 @@ func (m *Manager) Start(id string) error {
 		stopErr := proc.Stop(5 * time.Second)
 		if !proc.Snapshot().Running {
 			delete(m.processes, id)
+		} else {
+			// The process is still owned and alive; keep monitoring it even
+			// though startup could not confirm its persisted instance record.
+			go m.monitorInstance(id, proc, profile.Readiness)
 		}
 		_, stateErr := m.instances.SetObserved(id, instance.StateCrashed, recordErr.Error())
 		m.mu.Unlock()
