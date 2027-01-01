@@ -379,6 +379,37 @@ func TestManagerMonitorStopsProcessWhenDesiredStateChangesToStopped(t *testing.T
 	t.Fatalf("desired stopped state was not reconciled; running=%t observed=%s", fake.Snapshot().Running, record.Observed)
 }
 
+func TestManagerReconcilesExitedProcessAfterDesiredStopped(t *testing.T) {
+	manager, instances, _, _ := setupRuntime(t)
+	manager.healthInterval = 10 * time.Millisecond
+	fake := &fakeProcess{}
+	manager.newProcess = func(supervisor.Config) (process, error) { return fake, nil }
+	if err := manager.Start("world-1"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := instances.SetDesired("world-1", instance.DesiredStopped); err != nil {
+		t.Fatal(err)
+	}
+	fake.exit()
+
+	deadline := time.Now().Add(time.Second)
+	for time.Now().Before(deadline) {
+		record, err := instances.Get("world-1")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if record.Observed == instance.StateStopped {
+			if _, err := manager.Snapshot("world-1"); !errors.Is(err, ErrNotManaged) {
+				t.Fatalf("exited process should be removed from manager; snapshot error=%v", err)
+			}
+			return
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	record, _ := instances.Get("world-1")
+	t.Fatalf("exited process was not reconciled to stopped; observed=%s", record.Observed)
+}
+
 func TestManagerRecordsUnhealthyWhenReadinessTimesOut(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		http.Error(w, "starting", http.StatusServiceUnavailable)
