@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strings"
 	"sync"
@@ -421,6 +422,9 @@ func (m *Manager) Snapshot(id string) (supervisor.Snapshot, error) {
 }
 
 func (m *Manager) resolveConfig(profile engineprofile.Profile) (supervisor.Config, error) {
+	if !containsString(profile.Runtime.GOOS, runtime.GOOS) || !containsString(profile.Runtime.GOARCH, runtime.GOARCH) {
+		return supervisor.Config{}, fmt.Errorf("engine profile %q does not support current runtime %s/%s", profile.ID, runtime.GOOS, runtime.GOARCH)
+	}
 	profileRoot, err := safePath(m.root, filepath.Join(m.root, profile.ID))
 	if err != nil {
 		return supervisor.Config{}, err
@@ -455,6 +459,15 @@ func (m *Manager) resolveConfig(profile engineprofile.Profile) (supervisor.Confi
 		Args:       append([]string(nil), profile.Launch.Args...),
 		Dir:        workingDir,
 	}, nil
+}
+
+func containsString(values []string, target string) bool {
+	for _, value := range values {
+		if value == target {
+			return true
+		}
+	}
+	return false
 }
 
 func safePath(root, candidate string) (string, error) {
