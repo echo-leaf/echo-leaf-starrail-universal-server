@@ -90,9 +90,9 @@ if SUS_UPDATE_IN_PROGRESS=1 bash "$START_HELPER"; then
   echo "SUS update completed and health check passed."
   echo "Previous binary backup: $backup"
   # Keep the three newest timestamped backups; only files with our exact prefix are eligible.
-  mapfile -t backups < <(find "$BACKUP_DIR" -maxdepth 1 -type f -name 'sus-server.*' -printf '%f\n' | sort -r)
+  mapfile -t backups < <(ls -1t "$BACKUP_DIR"/sus-server.* 2>/dev/null || true)
   if (( ${#backups[@]} > 3 )); then
-    for old in "${backups[@]:3}"; do rm -f -- "$BACKUP_DIR/$old"; done
+    for old in "${backups[@]:3}"; do rm -f -- "$old"; done
   fi
   exit 0
 fi
