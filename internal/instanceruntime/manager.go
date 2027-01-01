@@ -226,38 +226,43 @@ func (m *Manager) Stop(id string) error {
 		}
 		return ErrNotManaged
 	}
+
+	// A failed state write must not leave a process owned by this manager
+	// running. Record errors, but continue through the actual stop operation.
+	var stopErrors []error
 	if _, err := m.instances.SetDesired(id, instance.DesiredStopped); err != nil {
-		return fmt.Errorf("set desired state: %w", err)
+		stopErrors = append(stopErrors, fmt.Errorf("set desired state: %w", err))
 	}
-	if !proc.Snapshot().Running {
+	snapshot := proc.Snapshot()
+	if !snapshot.Running {
 		delete(m.processes, id)
-		if record.Observed != instance.StateCrashed {
-			reason := processExitReason(proc.Snapshot())
-			if _, err := m.instances.SetObserved(id, instance.StateCrashed, reason); err != nil {
-				return fmt.Errorf("record exited instance: %w", err)
+		if record.Observed != instance.StateCrashed && record.Observed != instance.StateStopped {
+			if _, err := m.instances.SetObserved(id, instance.StateCrashed, processExitReason(snapshot)); err != nil {
+				stopErrors = append(stopErrors, fmt.Errorf("record exited instance: %w", err))
 			}
 		}
 		if _, err := m.instances.SetObserved(id, instance.StateStopped, ""); err != nil {
-			return fmt.Errorf("record stopped instance: %w", err)
+			stopErrors = append(stopErrors, fmt.Errorf("record stopped instance: %w", err))
 		}
-		return nil
+		return errors.Join(stopErrors...)
 	}
+
 	if _, err := m.instances.SetObserved(id, instance.StateStopping, ""); err != nil {
-		return fmt.Errorf("mark instance stopping: %w", err)
+		stopErrors = append(stopErrors, fmt.Errorf("mark instance stopping: %w", err))
 	}
 	stopErr := proc.Stop(5 * time.Second)
 	delete(m.processes, id)
+	if stopErr != nil {
+		stopErrors = append(stopErrors, fmt.Errorf("stop instance process: %w", stopErr))
+	}
 	lastError := ""
 	if stopErr != nil {
 		lastError = stopErr.Error()
 	}
 	if _, err := m.instances.SetObserved(id, instance.StateStopped, lastError); err != nil {
-		return fmt.Errorf("record stopped instance: %w", err)
+		stopErrors = append(stopErrors, fmt.Errorf("record stopped instance: %w", err))
 	}
-	if stopErr != nil {
-		return fmt.Errorf("stop instance process: %w", stopErr)
-	}
-	return nil
+	return errors.Join(stopErrors...)
 }
 
 func waitForReadiness(ctx context.Context, readiness engineprofile.Readiness, proc process) error {
