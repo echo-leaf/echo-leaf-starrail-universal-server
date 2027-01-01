@@ -25,7 +25,7 @@ jobs:
         run: bash -n scripts/termux-start.sh scripts/termux-stop.sh scripts/termux-status.sh scripts/susctl.sh scripts/termux-update.sh
       - name: Test Termux helper lifecycle safety
         shell: bash
-        run: bash scripts/test-termux-helpers.sh
+        run: bash -x scripts/test-termux-helpers.sh
       - name: Set up Go
         uses: actions/setup-go@v5
         with:
