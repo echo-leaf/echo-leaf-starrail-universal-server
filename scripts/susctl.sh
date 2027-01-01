@@ -67,6 +67,11 @@ case "$action" in
     fi
     exec tail -n "$lines" -f "$LOG_FILE"
     ;;
+  update)
+    require_helper "$UPDATE"
+    shift
+    exec bash "$UPDATE" "$@"
+    ;;
   help|-h|--help)
     usage
     ;;
