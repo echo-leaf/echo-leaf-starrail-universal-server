@@ -136,7 +136,7 @@ func TestResolveConfigRejectsUnsupportedRuntime(t *testing.T) {
 		otherGOOS = "linux"
 	}
 	profile.Runtime.GOOS = []string{otherGOOS}
-	if _, err := manager.resolveConfig(profile); err == nil || !strings.Contains(err.Error(), "does not support current runtime") {
+	if _, err := manager.resolveConfig(profile); !errors.Is(err, ErrUnsupportedRuntime) || !strings.Contains(err.Error(), "does not support current runtime") {
 		t.Fatalf("resolveConfig() with unsupported GOOS error=%v", err)
 	}
 
@@ -146,7 +146,7 @@ func TestResolveConfigRejectsUnsupportedRuntime(t *testing.T) {
 	}
 	profile.Runtime.GOOS = []string{runtime.GOOS}
 	profile.Runtime.GOARCH = []string{otherGOARCH}
-	if _, err := manager.resolveConfig(profile); err == nil || !strings.Contains(err.Error(), "does not support current runtime") {
+	if _, err := manager.resolveConfig(profile); !errors.Is(err, ErrUnsupportedRuntime) || !strings.Contains(err.Error(), "does not support current runtime") {
 		t.Fatalf("resolveConfig() with unsupported GOARCH error=%v", err)
 	}
 }
