@@ -43,7 +43,7 @@ Only child processes started by the current SUS process can be stopped. SUS neve
 
 At startup, `MarkForRecovery` changes records previously observed as `starting`, `running`, `unhealthy`, or `stopping` to `recovery_required`, preserving desired state and recording an explanation. This is a conservative metadata operation: it does not trust old PIDs, signal processes, or automatically restart engines.
 
-An operator may explicitly stop the recovery-required record or request a new start. Starting it launches a new process from the installed profile; SUS does not adopt the old process. If a previous engine process survived an abrupt SUS termination, it may remain orphaned and must be handled separately by the operator. Graceful SUS shutdown asks the current runtime manager to stop processes it owns.
+An operator may set desired state to stopped or explicitly request a new start. Setting desired state to stopped does not signal or terminate a process left behind by the previous SUS process. Starting the instance launches a new process from the installed profile; SUS does not adopt the old process. If a previous engine process survived an abrupt SUS termination, it may remain orphaned and must be handled separately by the operator. Graceful SUS shutdown asks the current runtime manager to stop processes it owns.
 
 ## Concurrency and failure model
 
