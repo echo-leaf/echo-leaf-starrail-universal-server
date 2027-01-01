@@ -63,7 +63,23 @@ The start/stop helpers use a shared lifecycle lock and verify the executable ide
 
 The start helper creates a random 256-bit token at `$HOME/sus/control-token` with restrictive permissions if no `SUS_CONTROL_TOKEN` is supplied. Keep it private; never paste it into chat, screenshots, or public issues. The management API is loopback-only and must not be exposed to a LAN or public network.
 
-## 3. Background operation on Vivo / Android 14
+
+## 3. Verified binary update and automatic rollback
+
+To update SUS without manually replacing the live executable, first place a **trusted native Android ARM64 candidate** in Termux private storage. The updater does not download files or infer trust from a filename; it requires the expected SHA-256 supplied by the operator.
+
+Example (adjust the candidate path and digest to the artifact you independently verified):
+
+\`\`\`sh
+sha256sum "$HOME/sus/sus-server.new"
+susctl update "$HOME/sus/sus-server.new" <64-character-sha256>
+\`\`\`
+
+The updater validates the candidate and digest before stopping SUS, creates and verifies a timestamped backup, stages the candidate beside the live binary, gracefully stops SUS, atomically replaces the executable, and starts it with the normal health check. If the new binary fails startup/readiness, it attempts to stop it, restores the previous binary, and starts the previous version. It retains the three newest updater backups. Concurrent start/stop/restart operations are blocked while an update is in progress.
+
+Do not run an update from an untrusted artifact. Keep the backup directory (\`$HOME/sus/backups\`) until the new version has been checked. The updater changes only the SUS executable; it does not migrate or rewrite application data. It deliberately does not force-kill a process if graceful shutdown fails.
+
+## 4. Background operation on Vivo / Android 14
 
 In Android Settings, open Termux's app settings and:
 
@@ -76,7 +92,7 @@ If you install the matching Termux:API companion app from the same distribution 
 
 Observed evidence on this phone includes multi-hour lock-screen/background survival checks and the instance lifecycle/recovery tests recorded in PR #3. A full device reboot test and a 30-minute continuous soak test have not yet been completed. Do not treat background survival as guaranteed.
 
-## 4. Data backup and restore
+## 5. Data backup and restore
 
 For a consistent manual backup, stop SUS first:
 
@@ -90,12 +106,12 @@ Keep the backup in Termux private storage or copy it to a trusted location. The 
 
 To restore, stop SUS, preserve the current data directory as a separate backup, extract the chosen archive into `$HOME/sus/`, verify that the extracted directory is `$HOME/sus/data`, and then start SUS. Never overwrite the live data directory while the server is running. Do not delete the original backup until the restored service and its records have been checked.
 
-## 5. Engine hosting scope
+## 6. Engine hosting scope
 
 The instance runtime requires an engine to be installed manually beneath `$HOME/sus/engines/<profile-id>/`. SUS does not download, extract, install, or patch engines. A profile must declare the correct `GOOS=android` and `GOARCH=arm64` for this phone, and the executable must have execute permission. Use the authenticated instance APIs documented in `docs/INSTANCE-REPOSITORY.md`.
 
 If SUS itself is killed while an engine is running, that engine may remain alive as an orphan. On restart, SUS marks its old instance record `recovery_required` and refuses to claim ownership of the old PID. The operator must inspect and handle any surviving process separately. This conservative behavior was verified on the Vivo device.
 
-## 6. What this runbook does not claim
+## 7. What this runbook does not claim
 
 This setup proves the tested SUS build and independent Demo Engine can run under native Termux on this specific Vivo Android 14 / ARM64 phone. It does not prove support for every Android device, arbitrary third-party engines, any real game client, or any proprietary game protocol. Android ABI cross-builds are not runtime tests. Boot auto-start, automatic crash restart, and full-device reboot recovery remain future work.
