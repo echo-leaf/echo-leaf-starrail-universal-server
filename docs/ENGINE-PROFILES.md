@@ -22,7 +22,7 @@ A profile describes:
 - readiness probe kind and timeout;
 - graceful-stop timeout.
 
-Only Android/Linux and the currently enumerated architecture values are accepted by the v1 validator. Executable and data paths are checked for traversal. Readiness is limited to process, HTTP, or TCP; arbitrary shell-based checks are not accepted.
+Only Android/Linux and the currently enumerated architecture values are accepted by the v1 validator. Launch executable, working-directory, required, and data paths must be relative to the installed profile root and are checked for traversal; absolute executable paths are rejected at profile creation rather than deferred until runtime. Readiness is limited to process, HTTP, or TCP; arbitrary shell-based checks are not accepted.
 
 ## Current boundary
 
