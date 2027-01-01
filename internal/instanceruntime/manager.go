@@ -425,7 +425,10 @@ func (m *Manager) monitorInstance(id string, proc process, readiness engineprofi
 			return
 		case <-ticker.C:
 			if !proc.Snapshot().Running {
-				m.reconcileExit(id, proc)
+				for !m.reconcileExit(id, proc) {
+					timer := time.NewTimer(interval)
+					<-timer.C
+				}
 				return
 			}
 			probeTimeout := time.Duration(readiness.TimeoutSeconds) * time.Second
