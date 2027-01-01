@@ -45,10 +45,10 @@ func TestLoopbackBindGuard(t *testing.T) {
 
 func TestParseListenAddress(t *testing.T) {
 	tests := []struct {
-		name string
-		args []string
-		env string
-		want string
+		name    string
+		args    []string
+		env     string
+		want    string
 		wantErr bool
 	}{
 		{name: "default", want: "127.0.0.1:8788"},
