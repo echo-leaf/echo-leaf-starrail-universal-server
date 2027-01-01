@@ -7,13 +7,13 @@ This runbook is the primary deployment path for the currently tested phone: Vivo
 From the repository directory in Termux:
 
 ```sh
-mkdir -p "$HOME/sus/scripts"
+mkdir -p "$HOME/sus"
 go build -trimpath -o "$HOME/sus/sus-server" ./cmd/server
-cp scripts/termux-start.sh scripts/termux-stop.sh scripts/termux-status.sh scripts/termux-update.sh "$HOME/sus/scripts/"
-cp internal/versioning/manifest.json "$HOME/sus/manifest.json"
-chmod 700 "$HOME/sus/sus-server" "$HOME/sus/scripts/"*.sh
-install -m 700 scripts/susctl.sh "$PREFIX/bin/susctl"
+bash scripts/install-termux.sh
+chmod 700 "$HOME/sus/sus-server"
 ```
+
+The installer validates all source files before changing the installation, stages the new helpers, and backs up any existing helper scripts, manager, and manifest under `$HOME/sus/backups/`. It does not stop SUS, replace the live server binary, or modify the API token/data. It is safe to re-run after pulling newer repository changes. Check the result with `susctl status`.
 
 The stable installation layout is:
 
@@ -24,7 +24,7 @@ The stable installation layout is:
 - `$HOME/sus/logs/sus.log` — service log.
 - `$HOME/sus/control-token` — private API token, generated on first start.
 - `$HOME/sus/sus.pid` — managed service PID.
-- `$HOME/sus/scripts/` — start, stop, and read-only status helpers.
+- `$HOME/sus/scripts/` — start, stop, read-only status, and update helpers.
 - `$PREFIX/bin/susctl` — one-command service manager available on the Termux PATH.
 
 Avoid shared storage such as `/sdcard` for executables, data, or engine files; Android shared-storage mounts can restrict execution and Unix permissions.
