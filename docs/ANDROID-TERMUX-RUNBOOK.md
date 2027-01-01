@@ -10,6 +10,7 @@ From the repository directory in Termux:
 mkdir -p "$HOME/sus/scripts"
 go build -trimpath -o "$HOME/sus/sus-server" ./cmd/server
 cp scripts/termux-start.sh scripts/termux-stop.sh scripts/termux-status.sh scripts/termux-update.sh "$HOME/sus/scripts/"
+cp internal/versioning/manifest.json "$HOME/sus/manifest.json"
 chmod 700 "$HOME/sus/sus-server" "$HOME/sus/scripts/"*.sh
 install -m 700 scripts/susctl.sh "$PREFIX/bin/susctl"
 ```
@@ -18,6 +19,7 @@ The stable installation layout is:
 
 - `$HOME/sus/sus-server` — native Android ARM64 SUS executable.
 - `$HOME/sus/data/` — persistent metadata and JSON store.
+- `$HOME/sus/manifest.json` — version manifest loaded on every startup.
 - `$HOME/sus/engines/` — preinstalled engine-profile directories.
 - `$HOME/sus/logs/sus.log` — service log.
 - `$HOME/sus/control-token` — private API token, generated on first start.
@@ -61,7 +63,7 @@ Stop gracefully:
 
 The start/stop helpers use a shared lifecycle lock and verify the executable identity through `/proc/<pid>/cmdline`. Stop sends SIGTERM and waits up to 10 seconds; it deliberately does not send SIGKILL automatically. SUS closes only child processes owned by its current process.
 
-The start helper creates a random 256-bit token at `$HOME/sus/control-token` with restrictive permissions if no `SUS_CONTROL_TOKEN` is supplied. Keep it private; never paste it into chat, screenshots, or public issues. The management API is loopback-only and must not be exposed to a LAN or public network.
+The start helper loads `$HOME/sus/manifest.json` by default (or the path supplied in `SUS_MANIFEST`) and refuses to start if it is missing. Copy the repository manifest during installation and refresh it when updating the application metadata. The start helper creates a random 256-bit token at `$HOME/sus/control-token` with restrictive permissions if no `SUS_CONTROL_TOKEN` is supplied. Keep it private; never paste it into chat, screenshots, or public issues. The management API is loopback-only and must not be exposed to a LAN or public network.
 
 
 ## 3. Verified binary update and automatic rollback
