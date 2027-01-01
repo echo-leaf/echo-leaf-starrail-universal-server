@@ -597,6 +597,14 @@ func TestStartReportsMissingEngineExecutePermission(t *testing.T) {
 type failOnceProfiles struct {
 	store.Profiles
 	fail atomic.Bool
+	failGet atomic.Bool
+}
+
+func (s *failOnceProfiles) Get(id string) (json.RawMessage, bool, error) {
+	if s.failGet.CompareAndSwap(true, false) {
+		return nil, false, errors.New("injected read failure")
+	}
+	return s.Profiles.Get(id)
 }
 
 func (s *failOnceProfiles) Put(id string, value json.RawMessage) error {
@@ -668,5 +676,89 @@ func TestStopStopsOwnedProcessWhenDesiredStatePersistenceFails(t *testing.T) {
 	}
 	if record.Desired != instance.DesiredStopped || record.Observed != instance.StateStopped {
 		t.Fatalf("stop did not reconcile persisted state after retry: %#v", record)
+	}
+}
+
+
+type stubbornProcess struct {
+	*fakeProcess
+}
+
+func (p *stubbornProcess) Stop(time.Duration) error {
+	return errors.New("injected stop failure; process remains alive")
+}
+
+func TestStopAttemptsOwnedProcessWhenInstanceReadFails(t *testing.T) {
+	data, err := store.NewJSON(filepath.Join(t.TempDir(), "store.json"))
+	if err != nil { t.Fatal(err) }
+	failingStore := &failOnceProfiles{Profiles: data}
+	instances, err := instance.NewRepository(failingStore)
+	if err != nil { t.Fatal(err) }
+	profiles, err := engineprofile.NewRepository(data)
+	if err != nil { t.Fatal(err) }
+	root := t.TempDir()
+	profileRoot := filepath.Join(root, "demo-engine")
+	if err := os.MkdirAll(profileRoot, 0o700); err != nil { t.Fatal(err) }
+	if err := os.WriteFile(filepath.Join(profileRoot, "engine"), []byte("placeholder"), 0o700); err != nil { t.Fatal(err) }
+	profile := engineprofile.Profile{
+		SchemaVersion: 1, ID: "demo-engine", Version: "1.0.0", License: "MIT",
+		Runtime: engineprofile.Runtime{GOOS: []string{runtime.GOOS}, GOARCH: []string{runtime.GOARCH}},
+		Artifact: engineprofile.Artifact{URL: "https://example.org/engine.tar.gz", Revision: "v1.0.0", SHA256: strings.Repeat("a", 64)},
+		Launch: engineprofile.Launch{Executable: "engine"},
+		Readiness: engineprofile.Readiness{Kind: "process", TimeoutSeconds: 10},
+		Stop: engineprofile.StopPolicy{TimeoutSeconds: 10},
+	}
+	if _, err := profiles.Create(profile); err != nil { t.Fatal(err) }
+	if _, err := instances.Create("world-1", "World One", profile.ID); err != nil { t.Fatal(err) }
+	manager, err := New(instances, profiles, root)
+	if err != nil { t.Fatal(err) }
+	fake := &fakeProcess{}
+	manager.newProcess = func(supervisor.Config) (process, error) { return fake, nil }
+	if err := manager.Start("world-1"); err != nil { t.Fatalf("start: %v", err) }
+
+	failingStore.failGet.Store(true)
+	err = manager.Stop("world-1")
+	if err == nil || !strings.Contains(err.Error(), "injected read failure") {
+		t.Fatalf("Stop error=%v; want read failure reported", err)
+	}
+	if fake.Snapshot().Running { t.Fatal("owned process remained running after initial instance read failed") }
+	record, err := instances.Get("world-1")
+	if err != nil { t.Fatal(err) }
+	if record.Desired != instance.DesiredStopped || record.Observed != instance.StateStopped {
+		t.Fatalf("instance state after stop despite read failure: %#v", record)
+	}
+}
+
+func TestStopRetainsOwnershipWhenProcessRemainsRunning(t *testing.T) {
+	manager, instances, _, _ := setupRuntime(t)
+	fake := &stubbornProcess{fakeProcess: &fakeProcess{}}
+	manager.newProcess = func(supervisor.Config) (process, error) { return fake, nil }
+	if err := manager.Start("world-1"); err != nil { t.Fatalf("start: %v", err) }
+
+	err := manager.Stop("world-1")
+	if err == nil || !strings.Contains(err.Error(), "process remains") && !strings.Contains(err.Error(), "injected stop failure") {
+		t.Fatalf("Stop error=%v; want process stop failure", err)
+	}
+	if !fake.Snapshot().Running { t.Fatal("test process unexpectedly stopped") }
+	manager.mu.Lock()
+	owned := manager.processes["world-1"] == fake
+	manager.mu.Unlock()
+	if !owned { t.Fatal("manager forgot ownership of a process that is still running") }
+	record, err := instances.Get("world-1")
+	if err != nil { t.Fatal(err) }
+	if record.Observed != instance.StateStopping {
+		t.Fatalf("live process must remain stopping, got %s", record.Observed)
+	}
+
+	fake.exit()
+	if err := manager.Stop("world-1"); err != nil { t.Fatalf("retry Stop after process exit: %v", err) }
+	manager.mu.Lock()
+	_, owned = manager.processes["world-1"]
+	manager.mu.Unlock()
+	if owned { t.Fatal("manager retained ownership after process exit was confirmed") }
+	record, err = instances.Get("world-1")
+	if err != nil { t.Fatal(err) }
+	if record.Observed != instance.StateStopped {
+		t.Fatalf("final state=%s, want stopped", record.Observed)
 	}
 }
