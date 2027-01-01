@@ -2,6 +2,8 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
+	"flag"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -66,5 +68,12 @@ func TestParseListenAddress(t *testing.T) {
 				t.Fatalf("parseListenAddress()=%q, want %q", got, test.want)
 			}
 		})
+	}
+}
+
+func TestParseListenAddressHelp(t *testing.T) {
+	_, err := parseListenAddress([]string{"--help"}, "")
+	if !errors.Is(err, flag.ErrHelp) {
+		t.Fatalf("parseListenAddress(--help) error=%v, want flag.ErrHelp", err)
 	}
 }
