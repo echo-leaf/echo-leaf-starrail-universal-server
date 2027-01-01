@@ -1,13 +1,14 @@
 package httpapi
 
 import (
+	"errors"
 	"net/http"
 
 	"github.com/echo-leaf/echo-leaf-starrail-universal-server/internal/store"
 )
 
 func (s *Server) restoreProfileStore(w http.ResponseWriter, r *http.Request) {
-	if !s.authorizeEngine(w, r) {
+	if !s.authorizeControl(w, r) {
 		return
 	}
 	body, ok := readJSONBody(w, r)
@@ -32,6 +33,12 @@ func (s *Server) restoreProfileStore(w http.ResponseWriter, r *http.Request) {
 	}
 	result, err := restorer.RestoreLastKnownGood()
 	if err != nil {
+		if errors.Is(err, store.ErrCommitUncertain) {
+			writeJSON(w, http.StatusServiceUnavailable, map[string]string{
+				"error": "restore may have been applied, but directory durability is uncertain; inspect the restored data and pre-restore snapshot before retrying",
+			})
+			return
+		}
 		writeJSON(w, http.StatusConflict, map[string]string{"error": "profile store restore failed: " + err.Error()})
 		return
 	}

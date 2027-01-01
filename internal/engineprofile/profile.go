@@ -5,9 +5,11 @@ package engineprofile
 import (
 	"errors"
 	"fmt"
+	"net"
 	"net/url"
 	"path"
 	"regexp"
+	"strconv"
 	"strings"
 )
 
@@ -65,7 +67,7 @@ type StopPolicy struct {
 }
 
 // Validate checks profile metadata before any operator-approved engine setup.
-// Paths are relative to the profile root unless Launch.Executable is absolute.
+// All launch and data paths are relative to the installed profile root.
 // The validator never expands variables, evaluates a shell, or downloads files.
 func (p Profile) Validate() error {
 	if p.SchemaVersion != 1 {
@@ -100,10 +102,11 @@ func (p Profile) Validate() error {
 	if strings.TrimSpace(p.Launch.Executable) == "" || strings.ContainsRune(p.Launch.Executable, 0) {
 		return errors.New("launch executable is required")
 	}
-	if !path.IsAbs(p.Launch.Executable) {
-		if err := validateRelativePath(p.Launch.Executable); err != nil {
-			return fmt.Errorf("launch executable: %w", err)
-		}
+	if path.IsAbs(p.Launch.Executable) {
+		return errors.New("launch executable must be relative to the installed profile root")
+	}
+	if err := validateRelativePath(p.Launch.Executable); err != nil {
+		return fmt.Errorf("launch executable: %w", err)
 	}
 	if err := validateOptionalRelativePath(p.Launch.WorkingDir); err != nil {
 		return fmt.Errorf("launch working_dir: %w", err)
@@ -137,12 +140,15 @@ func (p Profile) Validate() error {
 			return errors.New("process readiness must not define address or path")
 		}
 	case "http":
-		if p.Readiness.Address == "" || !strings.HasPrefix(p.Readiness.Path, "/") {
-			return errors.New("http readiness requires address and an absolute path")
+		if err := validateReadinessAddress(p.Readiness.Address); err != nil {
+			return fmt.Errorf("http readiness address: %w", err)
+		}
+		if !strings.HasPrefix(p.Readiness.Path, "/") {
+			return errors.New("http readiness requires an absolute path")
 		}
 	case "tcp":
-		if p.Readiness.Address == "" {
-			return errors.New("tcp readiness requires address")
+		if err := validateReadinessAddress(p.Readiness.Address); err != nil {
+			return fmt.Errorf("tcp readiness address: %w", err)
 		}
 	default:
 		return fmt.Errorf("unsupported readiness kind %q", p.Readiness.Kind)
@@ -152,6 +158,22 @@ func (p Profile) Validate() error {
 	}
 	if p.Stop.TimeoutSeconds < 1 || p.Stop.TimeoutSeconds > 300 {
 		return errors.New("stop timeout_seconds must be between 1 and 300")
+	}
+	return nil
+}
+
+func validateReadinessAddress(address string) error {
+	host, portText, err := net.SplitHostPort(address)
+	if err != nil || strings.TrimSpace(host) == "" {
+		return errors.New("must be a host:port address")
+	}
+	ip := net.ParseIP(host)
+	if !strings.EqualFold(host, "localhost") && (ip == nil || !ip.IsLoopback()) {
+		return errors.New("must target localhost or a loopback IP address")
+	}
+	port, err := strconv.Atoi(portText)
+	if err != nil || port < 1 || port > 65535 {
+		return errors.New("port must be between 1 and 65535")
 	}
 	return nil
 }

@@ -10,6 +10,9 @@ import (
 	"strings"
 	"unicode"
 
+	"github.com/echo-leaf/echo-leaf-starrail-universal-server/internal/engineprofile"
+	"github.com/echo-leaf/echo-leaf-starrail-universal-server/internal/instance"
+	"github.com/echo-leaf/echo-leaf-starrail-universal-server/internal/instanceruntime"
 	"github.com/echo-leaf/echo-leaf-starrail-universal-server/internal/player"
 	"github.com/echo-leaf/echo-leaf-starrail-universal-server/internal/runtimeinfo"
 	"github.com/echo-leaf/echo-leaf-starrail-universal-server/internal/store"
@@ -20,11 +23,14 @@ import (
 const maxJSONBodyBytes = 1 << 20
 
 type Server struct {
-	profiles     store.Profiles
-	manifest     versioning.Manifest
-	engine       *supervisor.Manager
-	controlToken string
-	mux          *http.ServeMux
+	profiles        store.Profiles
+	manifest        versioning.Manifest
+	engine          *supervisor.Manager
+	instances       *instance.Repository
+	engineProfiles  *engineprofile.Repository
+	instanceRuntime *instanceruntime.Manager
+	controlToken    string
+	mux             *http.ServeMux
 }
 
 func New(profiles store.Profiles, manifest versioning.Manifest) http.Handler {
@@ -32,7 +38,19 @@ func New(profiles store.Profiles, manifest versioning.Manifest) http.Handler {
 }
 
 func NewWithEngine(profiles store.Profiles, manifest versioning.Manifest, engine *supervisor.Manager, token string) http.Handler {
-	s := &Server{profiles: profiles, manifest: manifest, engine: engine, controlToken: token, mux: http.NewServeMux()}
+	return NewWithInstances(profiles, manifest, engine, token, nil)
+}
+
+func NewWithInstances(profiles store.Profiles, manifest versioning.Manifest, engine *supervisor.Manager, token string, instances *instance.Repository) http.Handler {
+	return NewWithRepositories(profiles, manifest, engine, token, instances, nil)
+}
+
+func NewWithRepositories(profiles store.Profiles, manifest versioning.Manifest, engine *supervisor.Manager, token string, instances *instance.Repository, engineProfiles *engineprofile.Repository) http.Handler {
+	return NewWithRuntime(profiles, manifest, engine, token, instances, engineProfiles, nil)
+}
+
+func NewWithRuntime(profiles store.Profiles, manifest versioning.Manifest, engine *supervisor.Manager, token string, instances *instance.Repository, engineProfiles *engineprofile.Repository, instanceRuntime *instanceruntime.Manager) http.Handler {
+	s := &Server{profiles: profiles, manifest: manifest, engine: engine, instances: instances, engineProfiles: engineProfiles, instanceRuntime: instanceRuntime, controlToken: token, mux: http.NewServeMux()}
 	s.routes()
 	return withRequestLogging(withPanicRecovery(withRequestID(s.mux)))
 }
@@ -46,6 +64,16 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("POST /api/engine/start", s.engineStart)
 	s.mux.HandleFunc("POST /api/engine/stop", s.engineStop)
 	s.mux.HandleFunc("POST /api/engine/restart", s.engineRestart)
+	s.mux.HandleFunc("GET /api/instances", s.listInstances)
+	s.mux.HandleFunc("POST /api/instances", s.createInstance)
+	s.mux.HandleFunc("GET /api/instances/{id}", s.getInstance)
+	s.mux.HandleFunc("PUT /api/instances/{id}/desired", s.setInstanceDesired)
+	s.mux.HandleFunc("POST /api/instances/{id}/start", s.startInstance)
+	s.mux.HandleFunc("POST /api/instances/{id}/stop", s.stopInstance)
+	s.mux.HandleFunc("GET /api/instances/{id}/runtime", s.instanceRuntimeStatus)
+	s.mux.HandleFunc("GET /api/engine-profiles", s.listEngineProfiles)
+	s.mux.HandleFunc("POST /api/engine-profiles", s.createEngineProfile)
+	s.mux.HandleFunc("GET /api/engine-profiles/{id}", s.getEngineProfile)
 	s.mux.HandleFunc("POST /api/profiles", s.createProfile)
 	s.mux.HandleFunc("GET /api/profiles/{id}", s.getProfile)
 	s.mux.HandleFunc("PUT /api/player-profiles/{id}", s.putPlayerProfile)

@@ -63,14 +63,21 @@ func withRequestLogging(next http.Handler) http.Handler {
 		if status == 0 {
 			status = http.StatusOK
 		}
-		logger.Info("http request",
-			"request_id", w.Header().Get("X-Request-ID"),
-			"method", r.Method,
-			"path", r.URL.Path,
-			"status", status,
-			"bytes", sw.bytes,
-			"duration_ms", time.Since(start).Milliseconds(),
-		)
+		duration := time.Since(start)
+		// Avoid writing one disk log entry for every successful health/API
+		// poll. On a phone, repeated polling can otherwise grow the log
+		// indefinitely and add unnecessary filesystem I/O. Keep failures and
+		// unusually slow requests visible for diagnosis.
+		if status >= http.StatusInternalServerError || duration >= time.Second {
+			logger.Warn("http request needs attention",
+				"request_id", w.Header().Get("X-Request-ID"),
+				"method", r.Method,
+				"path", r.URL.Path,
+				"status", status,
+				"bytes", sw.bytes,
+				"duration_ms", duration.Milliseconds(),
+			)
+		}
 	})
 }
 

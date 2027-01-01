@@ -2,6 +2,7 @@ package store
 
 import (
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
@@ -264,5 +265,113 @@ func TestJSONRestoreRejectsInvalidBackupWithoutChangingCurrentStore(t *testing.T
 	}
 	if _, err := os.Stat(path + ".pre-restore"); !os.IsNotExist(err) {
 		t.Fatalf("unexpected pre-restore snapshot for rejected backup: %v", err)
+	}
+}
+
+func TestJSONPutDoesNotPublishMemoryWhenDiskWriteFails(t *testing.T) {
+	parent := filepath.Join(t.TempDir(), "state")
+	path := filepath.Join(parent, "profiles.json")
+	s, err := NewJSON(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Put("p1", json.RawMessage(`{"version":1}`)); err != nil {
+		t.Fatal(err)
+	}
+
+	// Replace the parent directory with a regular file so the next durable
+	// write fails before the atomic rename can commit.
+	if err := os.RemoveAll(parent); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(parent, []byte("not a directory"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Put("p2", json.RawMessage(`{"version":2}`)); err == nil {
+		t.Fatal("expected durable write to fail")
+	}
+
+	if _, ok, err := s.Get("p1"); err != nil || !ok {
+		t.Fatalf("existing in-memory record lost after failed write: ok=%v err=%v", ok, err)
+	}
+	if _, ok, err := s.Get("p2"); err != nil || ok {
+		t.Fatalf("failed write was published in memory: ok=%v err=%v", ok, err)
+	}
+}
+
+func TestJSONPutReportsCommitUncertainAfterRename(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "profiles.json")
+	s, err := NewJSON(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Put("p1", json.RawMessage(`{"version":1}`)); err != nil {
+		t.Fatal(err)
+	}
+
+	originalSync := syncDirectoryFn
+	defer func() { syncDirectoryFn = originalSync }()
+	calls := 0
+	syncDirectoryFn = func(dir string) error {
+		calls++
+		if calls == 2 {
+			return errors.New("simulated directory sync failure")
+		}
+		return originalSync(dir)
+	}
+	err = s.Put("p1", json.RawMessage(`{"version":2}`))
+	if !errors.Is(err, ErrCommitUncertain) {
+		t.Fatalf("Put() error = %v, want ErrCommitUncertain", err)
+	}
+	if calls != 2 {
+		t.Fatalf("directory sync calls = %d, want 2", calls)
+	}
+
+	got, ok, err := s.Get("p1")
+	if err != nil || !ok || string(got) != `{"version":2}` {
+		t.Fatalf("in-memory value = %s, ok=%v, err=%v", got, ok, err)
+	}
+	reloaded, err := NewJSON(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, ok, err = reloaded.Get("p1")
+	var onDisk struct {
+		Version int `json:"version"`
+	}
+	if err != nil || !ok || json.Unmarshal(got, &onDisk) != nil || onDisk.Version != 2 {
+		t.Fatalf("on-disk value = %s, ok=%v, err=%v", got, ok, err)
+	}
+}
+
+func TestJSONPutInitializesExistingEmptyStore(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "profiles.json")
+	if err := os.WriteFile(path, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	s, err := NewJSON(path)
+	if err != nil {
+		t.Fatalf("load empty store: %v", err)
+	}
+	if err := s.Put("p1", json.RawMessage(`{"initialized":true}`)); err != nil {
+		t.Fatalf("initialize existing empty store: %v", err)
+	}
+	reloaded, err := NewJSON(path)
+	if err != nil {
+		t.Fatalf("reload initialized store: %v", err)
+	}
+	got, ok, err := reloaded.Get("p1")
+	if err != nil || !ok {
+		t.Fatalf("reloaded value = %s, ok=%v, err=%v", got, ok, err)
+	}
+	var decoded map[string]bool
+	if err := json.Unmarshal(got, &decoded); err != nil {
+		t.Fatalf("decode reloaded value %s: %v", got, err)
+	}
+	if !decoded["initialized"] {
+		t.Fatalf("reloaded value = %s, want initialized=true", got)
+	}
+	if _, err := os.Stat(path + ".bak"); !os.IsNotExist(err) {
+		t.Fatalf("empty pre-initialization file should not create a last-known-good backup: %v", err)
 	}
 }

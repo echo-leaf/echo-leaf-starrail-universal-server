@@ -59,6 +59,33 @@ func TestRejectsUnsupportedRuntimeAndReadiness(t *testing.T) {
 	}
 }
 
+func TestRejectsInvalidReadinessAddresses(t *testing.T) {
+	for _, address := range []string{"", "127.0.0.1", "localhost:0", "localhost:65536", "8.8.8.8:53", "example.org:8080"} {
+		p := validProfile()
+		p.Readiness.Address = address
+		if err := p.Validate(); err == nil {
+			t.Errorf("expected invalid HTTP readiness address %q to be rejected", address)
+		}
+	}
+	p := validProfile()
+	p.Readiness.Kind = "tcp"
+	p.Readiness.Path = ""
+	p.Readiness.Address = "127.0.0.1"
+	if err := p.Validate(); err == nil {
+		t.Fatal("expected TCP readiness address without a port to be rejected")
+	}
+}
+
+func TestAllowsLoopbackReadinessAddresses(t *testing.T) {
+	for _, address := range []string{"localhost:8080", "127.0.0.1:8080", "[::1]:8080"} {
+		p := validProfile()
+		p.Readiness.Address = address
+		if err := p.Validate(); err != nil {
+			t.Errorf("loopback readiness address %q rejected: %v", address, err)
+		}
+	}
+}
+
 func TestRejectsNULInArguments(t *testing.T) {
 	p := validProfile()
 	p.Launch.Args = []string{"--flag\x00malicious"}
@@ -80,5 +107,13 @@ func TestRejectsTrailingHyphenInID(t *testing.T) {
 	p.ID = "demo-engine-"
 	if err := p.Validate(); err == nil {
 		t.Fatal("expected trailing hyphen in id to be rejected")
+	}
+}
+
+func TestRejectsAbsoluteLaunchExecutable(t *testing.T) {
+	p := validProfile()
+	p.Launch.Executable = "/usr/bin/engine"
+	if err := p.Validate(); err == nil {
+		t.Fatal("expected absolute launch executable path to be rejected")
 	}
 }

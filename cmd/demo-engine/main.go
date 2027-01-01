@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"flag"
+	"fmt"
 	"log/slog"
 	"net"
 	"net/http"
@@ -46,15 +48,34 @@ func writeJSON(w http.ResponseWriter, status int, value any) {
 	_ = json.NewEncoder(w).Encode(value)
 }
 
+func parseListenAddress(args []string, envAddress string) (string, error) {
+	defaultAddress := envAddress
+	if defaultAddress == "" {
+		defaultAddress = "127.0.0.1:8788"
+	}
+	flags := flag.NewFlagSet("sus-demo-engine", flag.ContinueOnError)
+	address := flags.String("addr", defaultAddress, "loopback address to listen on")
+	if err := flags.Parse(args); err != nil {
+		return "", err
+	}
+	if flags.NArg() != 0 {
+		return "", fmt.Errorf("unexpected positional arguments")
+	}
+	if !loopback(*address) {
+		return "", fmt.Errorf("refusing non-loopback bind address %q", *address)
+	}
+	return *address, nil
+}
+
 func main() {
 	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
-	addr := os.Getenv("SUS_DEMO_ADDR")
-	if addr == "" {
-		addr = "127.0.0.1:8788"
+	addr, err := parseListenAddress(os.Args[1:], os.Getenv("SUS_DEMO_ADDR"))
+	if errors.Is(err, flag.ErrHelp) {
+		return
 	}
-	if !loopback(addr) {
-		logger.Error("refusing non-loopback bind", "address", addr)
-		os.Exit(1)
+	if err != nil {
+		logger.Error("invalid demo engine arguments", "error", err)
+		os.Exit(2)
 	}
 	server := &http.Server{
 		Addr: addr, Handler: handler(),

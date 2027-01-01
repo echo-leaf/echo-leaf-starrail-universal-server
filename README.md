@@ -53,7 +53,7 @@ Engine management routes (when an engine is configured): `GET /api/engine/status
 
 ## Android / Termux
 
-See docs/ANDROID.md. CI now produces separate Android ABI binaries and a Linux ARM64 PRoot binary. Cross-compilation is not on-device validation.
+See docs/ANDROID.md and the [Vivo Android 14 / native Termux runbook](docs/ANDROID-TERMUX-RUNBOOK.md). The runbook includes the read-only `scripts/termux-status.sh` diagnostic helper, safe start/stop commands, background-operation guidance, and data backup/restore steps. CI produces separate Android ABI binaries and a Linux ARM64 PRoot binary; cross-compilation is not on-device validation.
 
 ## Development direction
 

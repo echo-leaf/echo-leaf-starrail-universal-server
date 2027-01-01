@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -189,5 +190,35 @@ func TestProfileStoreRestoreRequiresAuthorizationAndConfirmation(t *testing.T) {
 	}
 	if err != nil || !ok || json.Unmarshal(got, &restored) != nil || restored.Version != 1 {
 		t.Fatalf("restored profile=%s ok=%v err=%v", got, ok, err)
+	}
+}
+
+type uncertainRestoreStore struct {
+	store.Profiles
+}
+
+func (uncertainRestoreStore) RestoreLastKnownGood() (store.RestoreResult, error) {
+	return store.RestoreResult{}, fmt.Errorf("simulated post-rename failure: %w", store.ErrCommitUncertain)
+}
+
+func TestProfileStoreRestoreReportsUncertainCommit(t *testing.T) {
+	profiles, err := store.NewJSON(t.TempDir() + "/profiles.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	manifest := versioning.Manifest{SchemaVersion: 1, Versions: []versioning.Entry{}}
+	h := NewWithEngine(uncertainRestoreStore{Profiles: profiles}, manifest, nil, "test-control-token")
+
+	recorder := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodPost, "/api/admin/store/restore", strings.NewReader(`{"confirm":"RESTORE_LAST_KNOWN_GOOD"}`))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Authorization", "Bearer test-control-token")
+	h.ServeHTTP(recorder, req)
+
+	if recorder.Code != http.StatusServiceUnavailable {
+		t.Fatalf("restore status=%d body=%s, want %d", recorder.Code, recorder.Body.String(), http.StatusServiceUnavailable)
+	}
+	if !strings.Contains(recorder.Body.String(), "before retrying") {
+		t.Fatalf("uncertain restore response must warn against blind retry: %s", recorder.Body.String())
 	}
 }

@@ -11,6 +11,21 @@ import (
 	"sync"
 )
 
+// ErrCommitUncertain means the destination rename succeeded but syncing its parent directory failed.
+// The new value is visible to this process, but crash durability cannot be confirmed.
+var ErrCommitUncertain = errors.New("store commit completed but directory durability is uncertain")
+
+var syncDirectoryFn = syncDirectory
+
+func syncDirectory(path string) error {
+	dir, err := os.Open(path)
+	if err != nil {
+		return err
+	}
+	defer dir.Close()
+	return dir.Sync()
+}
+
 type Profiles interface {
 	Get(id string) (json.RawMessage, bool, error)
 	Put(id string, value json.RawMessage) error
@@ -84,15 +99,15 @@ func (s *JSON) Put(id string, value json.RawMessage) error {
 	// Preserve the current known-good store before replacing it. The backup
 	// is deliberately one generation: recovery must be explicit, not silent.
 	previous, err := os.ReadFile(s.path)
-	if err == nil {
+	if err == nil && len(previous) > 0 {
 		var previousRecords map[string]json.RawMessage
 		if err := json.Unmarshal(previous, &previousRecords); err != nil || previousRecords == nil {
 			return errors.New("refusing to overwrite an invalid profile store")
 		}
 		if _, err := writeAtomicFile(s.path+".bak", previous, ".profiles-backup-*.tmp"); err != nil {
-			return fmt.Errorf("write profile backup: %w", err)
+			return fmt.Errorf("write profile backup (main store was not changed): %v", err)
 		}
-	} else if !errors.Is(err, os.ErrNotExist) {
+	} else if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
 
@@ -138,7 +153,7 @@ func (s *JSON) RestoreLastKnownGood() (RestoreResult, error) {
 	current, err := os.ReadFile(s.path)
 	if err == nil {
 		if _, err := writeAtomicFile(s.path+".pre-restore", current, ".profiles-pre-restore-*.tmp"); err != nil {
-			return result, fmt.Errorf("preserve current profile store before restore: %w", err)
+			return result, fmt.Errorf("preserve current profile store before restore (main store was not changed): %v", err)
 		}
 		result.SnapshotCreated = true
 	} else if !errors.Is(err, os.ErrNotExist) {
@@ -179,13 +194,8 @@ func writeAtomicFile(path string, raw []byte, pattern string) (bool, error) {
 	if err := os.Rename(tmpPath, path); err != nil {
 		return false, err
 	}
-	dir, err := os.Open(dirPath)
-	if err != nil {
-		return true, fmt.Errorf("open profile directory for sync: %w", err)
-	}
-	defer dir.Close()
-	if err := dir.Sync(); err != nil {
-		return true, fmt.Errorf("sync profile directory: %w", err)
+	if err := syncDirectoryFn(dirPath); err != nil {
+		return true, fmt.Errorf("%w: sync profile directory: %v", ErrCommitUncertain, err)
 	}
 	return true, nil
 }

@@ -20,6 +20,15 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@v4
+      - name: Validate Termux helper shell syntax
+        shell: bash
+        run: |
+          for script in scripts/install-termux.sh scripts/validate-termux-candidate.sh scripts/termux-start.sh scripts/termux-stop.sh scripts/termux-status.sh scripts/susctl.sh scripts/termux-update.sh; do
+            bash -n "$script"
+          done
+      - name: Test Termux helper lifecycle safety
+        shell: bash
+        run: bash -x scripts/test-termux-helpers.sh
       - name: Set up Go
         uses: actions/setup-go@v5
         with:
@@ -27,6 +36,7 @@ jobs:
       - name: Verify Go formatting
         shell: bash
         run: |
+          gofmt -d ./cmd ./internal
           unformatted="$(gofmt -l ./cmd ./internal)"
           if [ -n "$unformatted" ]; then
             echo "The following Go files need gofmt:"
@@ -57,11 +67,12 @@ jobs:
         run: |
           mkdir -p dist
           go build -trimpath -ldflags="-s -w" -o dist/sus-linux-arm64 ./cmd/server
+          (cd dist && sha256sum sus-linux-arm64 > sus-linux-arm64.sha256)
       - name: Upload Linux ARM64 artifact
         uses: actions/upload-artifact@v4
         with:
           name: sus-linux-arm64
-          path: dist/sus-linux-arm64
+          path: dist/sus-linux-arm64*
           if-no-files-found: error
           retention-days: 30
 
@@ -112,10 +123,11 @@ jobs:
         run: |
           mkdir -p dist
           go build -trimpath -ldflags="-s -w" -o dist/sus-android-${{ matrix.arch }} ./cmd/server
+          (cd dist && sha256sum "sus-android-${{ matrix.arch }}" > "sus-android-${{ matrix.arch }}.sha256")
       - name: Upload Android artifact
         uses: actions/upload-artifact@v4
         with:
           name: sus-android-${{ matrix.arch }}
-          path: dist/sus-android-${{ matrix.arch }}
+          path: dist/sus-android-${{ matrix.arch }}*
           if-no-files-found: error
           retention-days: 30
