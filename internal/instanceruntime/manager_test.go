@@ -700,6 +700,14 @@ func (p *stubbornProcess) Stop(time.Duration) error {
 	return errors.New("injected stop failure; process remains alive")
 }
 
+type noOpStopProcess struct {
+	*fakeProcess
+}
+
+func (p *noOpStopProcess) Stop(time.Duration) error {
+	return nil
+}
+
 func TestStopAttemptsOwnedProcessWhenInstanceReadFails(t *testing.T) {
 	data, err := store.NewJSON(filepath.Join(t.TempDir(), "store.json"))
 	if err != nil {
@@ -873,5 +881,54 @@ func TestStartStopsProcessWhenInstanceReloadAfterReadinessFails(t *testing.T) {
 	}
 	if record.Observed != instance.StateCrashed {
 		t.Fatalf("observed state=%s, want crashed", record.Observed)
+	}
+}
+
+
+func TestStopRetainsOwnershipWhenStopReturnsNilButProcessIsRunning(t *testing.T) {
+	manager, instances, _, _ := setupRuntime(t)
+	fake := &noOpStopProcess{fakeProcess: &fakeProcess{}}
+	manager.newProcess = func(supervisor.Config) (process, error) { return fake, nil }
+	if err := manager.Start("world-1"); err != nil {
+		t.Fatalf("start: %v", err)
+	}
+
+	err := manager.Stop("world-1")
+	if err == nil || !strings.Contains(err.Error(), "process remains running") {
+		t.Fatalf("Stop error=%v; want live-process diagnostic", err)
+	}
+	if !fake.Snapshot().Running {
+		t.Fatal("test process unexpectedly stopped")
+	}
+	manager.mu.Lock()
+	_, owned := manager.processes["world-1"]
+	manager.mu.Unlock()
+	if !owned {
+		t.Fatal("manager forgot ownership after Stop returned nil while process remained alive")
+	}
+	record, err := instances.Get("world-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if record.Observed != instance.StateStopping {
+		t.Fatalf("live process must remain stopping, got %s", record.Observed)
+	}
+
+	fake.exit()
+	if err := manager.Stop("world-1"); err != nil {
+		t.Fatalf("retry Stop after process exit: %v", err)
+	}
+	manager.mu.Lock()
+	_, owned = manager.processes["world-1"]
+	manager.mu.Unlock()
+	if owned {
+		t.Fatal("manager retained ownership after process exit was confirmed")
+	}
+	record, err = instances.Get("world-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if record.Observed != instance.StateStopped {
+		t.Fatalf("final state=%s, want stopped", record.Observed)
 	}
 }
