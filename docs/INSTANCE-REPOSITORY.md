@@ -1,46 +1,56 @@
-# Instance repository
+# Instance repository and runtime
 
-The `internal/instance` package is the durable metadata layer for hosted runtime instances. It does not launch processes, load adapter code, or claim game-client compatibility.
+The `internal/instance` package stores durable instance metadata. The optional `internal/instanceruntime` manager owns one supervised engine process per instance for the lifetime of the current SUS process.
 
-## Storage
+## Storage model
 
-Records are stored through the existing `store.Profiles` interface under the `instance:` key prefix. This reuses the JSON store's existing atomic-write, backup, and corrupt-store protections rather than introducing a second persistence format.
-
-Each record contains:
-- a schema version and stable instance ID;
-- a display name and declarative engine profile ID;
+Instance records are stored through the existing `store.Profiles` interface under the `instance:` key prefix. Each record contains:
+- schema version, stable ID, display name, and engine profile ID;
 - desired state (`running` or `stopped`);
 - observed state (what SUS last verified);
-- a monotonically increasing record revision;
-- creation/update timestamps and an optional last error.
+- revision, creation/update timestamps, and optional last error.
 
-The decoder rejects unknown fields, malformed records, mismatched storage keys, and any non-whitespace trailing JSON data. A future schema change must use an explicit migration; it must not silently reinterpret old records.
+The decoder rejects unknown fields, malformed records, mismatched storage keys, and trailing JSON values. A schema change requires an explicit migration.
 
-## Desired versus observed state
-
-Desired state records operator intent. Observed state records what the runtime has actually confirmed. They are deliberately separate: setting desired state to `running` does not mean a process is running or ready.
-
-After a SUS restart, `MarkForRecovery` changes records previously observed as `starting`, `running`, `unhealthy`, or `stopping` to `recovery_required`. It preserves desired state and records why reconciliation is needed. It does not trust or persist a PID, signal a process, or automatically restart anything. A later recovery manager must verify process identity and engine readiness before changing observed state.
-
-## Concurrency and failure model
-
-A `Repository` serializes its own operations with a mutex. The underlying `store.Profiles` API offers atomic individual writes but does not provide transactions or compare-and-swap. Therefore, use exactly one repository instance per store per SUS process, and do not have multiple SUS processes write the same store concurrently. The production server also holds a non-blocking OS-level lock at `.sus-server.lock` inside the data directory, so a second SUS server process exits before opening the JSON store. This does not add cross-process transactions to the store API or protect custom programs that bypass server startup.
-
-`MarkForRecovery` updates records individually, not as one transaction. If a write fails partway through, it returns the number already updated and the error. It is safe to run again: records already marked `recovery_required` are left unchanged.
+Desired state records operator intent; observed state records runtime evidence. Setting desired state to `running` alone does not launch a process or prove readiness.
 
 ## HTTP control surface
 
-The server exposes bearer-token-protected metadata endpoints when an instance repository is configured:
-
+When the instance repository is configured, bearer-token-protected endpoints expose:
 - `GET /api/instances` — list records;
-- `POST /api/instances` — create a record with `id`, `name`, and `profile_id`; the ID must refer to a validated stored engine profile when using the production server;
+- `POST /api/instances` — create a record with `id`, `name`, and `profile_id`;
 - `GET /api/instances/{id}` — read one record;
 - `PUT /api/instances/{id}/desired` — update desired state.
 
-These endpoints only manage durable metadata. Setting desired state to `running` does not launch a process, install an artifact, or mark observed state as running. Process orchestration will be a separate layer with explicit profile validation and readiness checks.
+When `SUS_ENGINE_ROOT` is set to an existing directory, the runtime endpoints are also enabled:
+- `POST /api/instances/{id}/start` — launch the installed profile executable and wait for readiness;
+- `POST /api/instances/{id}/stop` — stop a process owned by this SUS process;
+- `GET /api/instances/{id}/runtime` — return the current process snapshot, including PID and log tail when managed by this SUS process.
 
-At server startup, SUS runs `MarkForRecovery` before accepting requests. This safely flags records from a previous active state; it does not signal or relaunch old processes.
+Engine profiles are managed through `/api/engine-profiles`; see [ENGINE-PROFILES.md](ENGINE-PROFILES.md). Each instance's `profile_id` must reference a stored profile.
 
-## Current boundary
+## Process lifecycle and readiness
 
-The repository and metadata API are wired into server startup, but no per-instance process manager or adapter lifecycle is connected yet. The metadata endpoints are not an engine launcher. Those integrations require separate tests and must not be inferred from repository/API tests.
+The runtime requires the engine to be preinstalled under `$SUS_ENGINE_ROOT/<profile-id>/`. It launches the executable directly with the profile's argument vector; it does not download or extract artifacts, install dependencies, invoke a shell, or execute arbitrary commands.
+
+Before launch, SUS checks the declared GOOS/GOARCH against the current runtime and confines executable and working-directory paths beneath the profile directory, including symlink resolution. Readiness supports process, HTTP, and TCP probes. HTTP accepts only 2xx responses and does not follow redirects. Network probes are restricted to localhost/loopback addresses.
+
+While desired state remains `running`, SUS monitors process exit and readiness. Unexpected process exit is recorded as `crashed`; a failed readiness check can mark an instance `unhealthy`, and a later successful check can restore `running`. Monitoring does not automatically restart a process.
+
+Only child processes started by the current SUS process can be stopped. SUS never attaches to or signals a PID recovered from persistent metadata.
+
+## SUS restart and recovery
+
+At startup, `MarkForRecovery` changes records previously observed as `starting`, `running`, `unhealthy`, or `stopping` to `recovery_required`, preserving desired state and recording an explanation. This is a conservative metadata operation: it does not trust old PIDs, signal processes, or automatically restart engines.
+
+An operator may explicitly stop the recovery-required record or request a new start. Starting it launches a new process from the installed profile; SUS does not adopt the old process. If a previous engine process survived an abrupt SUS termination, it may remain orphaned and must be handled separately by the operator. Graceful SUS shutdown asks the current runtime manager to stop processes it owns.
+
+## Concurrency and failure model
+
+A repository serializes its own operations with a mutex. The underlying store provides atomic individual writes but no cross-process compare-and-swap or transactions. Use one repository instance per store per SUS process. The production server also acquires an OS-level lock in its data directory to prevent a second SUS server from opening the same store concurrently.
+
+`MarkForRecovery` updates records individually, not transactionally. If a write fails partway through, it returns the count already updated and the error; it is safe to run again.
+
+## Validation limits
+
+Native runtime validation to date covers a Vivo V2118A running Android 14, Termux, and Android ARM64 using the repository's Demo Engine. This validates that specific device/setup and test engine only. It does not establish compatibility with arbitrary Android devices, third-party engines, real game clients, or proprietary protocols. Full-device reboot and extended soak testing remain separate validation tasks.
