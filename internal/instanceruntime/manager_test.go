@@ -680,6 +680,19 @@ func TestStopStopsOwnedProcessWhenDesiredStatePersistenceFails(t *testing.T) {
 }
 
 
+type failReadOnStartProcess struct {
+	*fakeProcess
+	onStart func()
+}
+
+func (p *failReadOnStartProcess) Start() error {
+	if err := p.fakeProcess.Start(); err != nil {
+		return err
+	}
+	p.onStart()
+	return nil
+}
+
 type stubbornProcess struct {
 	*fakeProcess
 }
@@ -760,5 +773,53 @@ func TestStopRetainsOwnershipWhenProcessRemainsRunning(t *testing.T) {
 	if err != nil { t.Fatal(err) }
 	if record.Observed != instance.StateStopped {
 		t.Fatalf("final state=%s, want stopped", record.Observed)
+	}
+}
+
+
+func TestStartStopsProcessWhenInstanceReloadAfterReadinessFails(t *testing.T) {
+	data, err := store.NewJSON(filepath.Join(t.TempDir(), "store.json"))
+	if err != nil { t.Fatal(err) }
+	failingStore := &failOnceProfiles{Profiles: data}
+	instances, err := instance.NewRepository(failingStore)
+	if err != nil { t.Fatal(err) }
+	profiles, err := engineprofile.NewRepository(data)
+	if err != nil { t.Fatal(err) }
+	root := t.TempDir()
+	profileRoot := filepath.Join(root, "demo-engine")
+	if err := os.MkdirAll(profileRoot, 0o700); err != nil { t.Fatal(err) }
+	if err := os.WriteFile(filepath.Join(profileRoot, "engine"), []byte("placeholder"), 0o700); err != nil { t.Fatal(err) }
+	profile := engineprofile.Profile{
+		SchemaVersion: 1, ID: "demo-engine", Version: "1.0.0", License: "MIT",
+		Runtime: engineprofile.Runtime{GOOS: []string{runtime.GOOS}, GOARCH: []string{runtime.GOARCH}},
+		Artifact: engineprofile.Artifact{URL: "https://example.org/engine.tar.gz", Revision: "v1.0.0", SHA256: strings.Repeat("a", 64)},
+		Launch: engineprofile.Launch{Executable: "engine"},
+		Readiness: engineprofile.Readiness{Kind: "process", TimeoutSeconds: 10},
+		Stop: engineprofile.StopPolicy{TimeoutSeconds: 10},
+	}
+	if _, err := profiles.Create(profile); err != nil { t.Fatal(err) }
+	if _, err := instances.Create("world-1", "World One", profile.ID); err != nil { t.Fatal(err) }
+	manager, err := New(instances, profiles, root)
+	if err != nil { t.Fatal(err) }
+	fake := &failReadOnStartProcess{fakeProcess: &fakeProcess{}, onStart: func() { failingStore.failGet.Store(true) }}
+	manager.newProcess = func(supervisor.Config) (process, error) { return fake, nil }
+
+	err = manager.Start("world-1")
+	if err == nil || !strings.Contains(err.Error(), "injected read failure") {
+		t.Fatalf("Start error=%v; want instance reload read failure", err)
+	}
+	if fake.Snapshot().Running {
+		t.Fatal("process remained running after startup could not reload its instance record")
+	}
+	manager.mu.Lock()
+	_, owned := manager.processes["world-1"]
+	manager.mu.Unlock()
+	if owned {
+		t.Fatal("manager retained process ownership after cleanup confirmed it stopped")
+	}
+	record, err := instances.Get("world-1")
+	if err != nil { t.Fatal(err) }
+	if record.Observed != instance.StateCrashed {
+		t.Fatalf("observed state=%s, want crashed", record.Observed)
 	}
 }
