@@ -416,7 +416,12 @@ func (m *Manager) monitorInstance(id string, proc process, readiness engineprofi
 	for {
 		select {
 		case <-done:
-			m.reconcileExit(id, proc)
+			// A transient repository read/write failure must not permanently
+			// abandon reconciliation of a process that has already exited.
+			for !m.reconcileExit(id, proc) {
+				timer := time.NewTimer(interval)
+				<-timer.C
+			}
 			return
 		case <-ticker.C:
 			if !proc.Snapshot().Running {
@@ -438,7 +443,12 @@ func (m *Manager) monitorInstance(id string, proc process, readiness engineprofi
 				return
 			}
 			record, getErr := m.instances.Get(id)
-			if getErr != nil || record.Desired != instance.DesiredRunning {
+			if getErr != nil {
+				// Keep the monitor alive and retry on the next health interval.
+				m.mu.Unlock()
+				continue
+			}
+			if record.Desired != instance.DesiredRunning {
 				m.mu.Unlock()
 				return
 			}
@@ -452,22 +462,26 @@ func (m *Manager) monitorInstance(id string, proc process, readiness engineprofi
 	}
 }
 
-func (m *Manager) reconcileExit(id string, proc process) {
+func (m *Manager) reconcileExit(id string, proc process) bool {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	current, exists := m.processes[id]
 	if !exists || current != proc {
-		return
+		return true
 	}
 	record, err := m.instances.Get(id)
-	if err != nil || record.Desired != instance.DesiredRunning {
-		return
+	if err != nil {
+		return false
+	}
+	if record.Desired != instance.DesiredRunning {
+		return true
 	}
 	if record.Observed != instance.StateRunning && record.Observed != instance.StateStarting &&
 		record.Observed != instance.StateUnhealthy {
-		return
+		return true
 	}
-	_, _ = m.instances.SetObserved(id, instance.StateCrashed, processExitReason(proc.Snapshot()))
+	_, err = m.instances.SetObserved(id, instance.StateCrashed, processExitReason(proc.Snapshot()))
+	return err == nil
 }
 
 func processExitReason(snapshot supervisor.Snapshot) string {
