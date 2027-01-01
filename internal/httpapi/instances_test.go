@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -153,6 +154,17 @@ func TestInstanceRuntimeErrorReportsUnsupportedRuntimeAsConflict(t *testing.T) {
 	}
 	if !strings.Contains(recorder.Body.String(), "does not support this device runtime") {
 		t.Fatalf("response must explain runtime incompatibility: %s", recorder.Body.String())
+	}
+}
+
+func TestInstanceRuntimeErrorIncludesAuthenticatedDiagnosticDetail(t *testing.T) {
+	recorder := httptest.NewRecorder()
+	writeInstanceRuntimeError(recorder, errors.New("start managed engine: permission denied"))
+	if recorder.Code != http.StatusInternalServerError {
+		t.Fatalf("status=%d body=%s; want 500", recorder.Code, recorder.Body.String())
+	}
+	if !strings.Contains(recorder.Body.String(), `"detail":"start managed engine: permission denied"`) {
+		t.Fatalf("response must include actionable runtime detail: %s", recorder.Body.String())
 	}
 }
 
