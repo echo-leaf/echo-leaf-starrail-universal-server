@@ -614,6 +614,22 @@ func (s *failOnceProfiles) Put(id string, value json.RawMessage) error {
 	return s.Profiles.Put(id, value)
 }
 
+type failRunningObservedStore struct {
+	store.Profiles
+	fail atomic.Bool
+}
+
+func (s *failRunningObservedStore) Put(id string, value json.RawMessage) error {
+	var record struct {
+		Observed instance.ObservedState `json:"observed_state"`
+	}
+	if strings.HasPrefix(id, "instance:") && json.Unmarshal(value, &record) == nil &&
+		record.Observed == instance.StateRunning && s.fail.CompareAndSwap(true, false) {
+		return errors.New("injected running-state persistence failure")
+	}
+	return s.Profiles.Put(id, value)
+}
+
 func TestStopStopsOwnedProcessWhenDesiredStatePersistenceFails(t *testing.T) {
 	data, err := store.NewJSON(filepath.Join(t.TempDir(), "store.json"))
 	if err != nil {
@@ -929,5 +945,83 @@ func TestStopRetainsOwnershipWhenStopReturnsNilButProcessIsRunning(t *testing.T)
 	}
 	if record.Observed != instance.StateStopped {
 		t.Fatalf("final state=%s, want stopped", record.Observed)
+	}
+}
+
+
+func TestStartRetainsProcessWhenRunningStatePersistenceFailsAndStopDoesNotStop(t *testing.T) {
+	data, err := store.NewJSON(filepath.Join(t.TempDir(), "store.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	failingStore := &failRunningObservedStore{Profiles: data}
+	instances, err := instance.NewRepository(failingStore)
+	if err != nil {
+		t.Fatal(err)
+	}
+	profiles, err := engineprofile.NewRepository(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	root := t.TempDir()
+	profileRoot := filepath.Join(root, "demo-engine")
+	if err := os.MkdirAll(profileRoot, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(profileRoot, "engine"), []byte("placeholder"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	profile := engineprofile.Profile{
+		SchemaVersion: 1, ID: "demo-engine", Version: "1.0.0", License: "MIT",
+		Runtime:   engineprofile.Runtime{GOOS: []string{runtime.GOOS}, GOARCH: []string{runtime.GOARCH}},
+		Artifact:  engineprofile.Artifact{URL: "https://example.org/engine.tar.gz", Revision: "v1.0.0", SHA256: strings.Repeat("a", 64)},
+		Launch:    engineprofile.Launch{Executable: "engine"},
+		Readiness: engineprofile.Readiness{Kind: "process", TimeoutSeconds: 10},
+		Stop:      engineprofile.StopPolicy{TimeoutSeconds: 10},
+	}
+	if _, err := profiles.Create(profile); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := instances.Create("world-1", "World One", profile.ID); err != nil {
+		t.Fatal(err)
+	}
+	manager, err := New(instances, profiles, root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fake := &noOpStopProcess{fakeProcess: &fakeProcess{}}
+	manager.newProcess = func(supervisor.Config) (process, error) { return fake, nil }
+	failingStore.fail.Store(true)
+
+	err = manager.Start("world-1")
+	if err == nil || !strings.Contains(err.Error(), "injected running-state persistence failure") {
+		t.Fatalf("Start error=%v; want running-state persistence failure", err)
+	}
+	if !fake.Snapshot().Running {
+		t.Fatal("test process unexpectedly stopped")
+	}
+	manager.mu.Lock()
+	owned := manager.processes["world-1"] == fake
+	manager.mu.Unlock()
+	if !owned {
+		t.Fatal("manager forgot a process that remained alive after cleanup attempt")
+	}
+	record, err := instances.Get("world-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if record.Observed != instance.StateUnhealthy {
+		t.Fatalf("live process state=%s, want unhealthy", record.Observed)
+	}
+
+	fake.exit()
+	if err := manager.Stop("world-1"); err != nil {
+		t.Fatalf("stop after process exit: %v", err)
+	}
+	manager.mu.Lock()
+	_, owned = manager.processes["world-1"]
+	manager.mu.Unlock()
+	if owned {
+		t.Fatal("manager retained ownership after process exit")
 	}
 }
