@@ -26,6 +26,7 @@ var (
 	ErrUnsafePath     = errors.New("engine profile path escapes its installation root")
 	ErrManagerClosed  = errors.New("instance runtime manager is closed")
 	ErrStartCanceled  = errors.New("instance startup was canceled")
+	ErrUnsupportedRuntime = errors.New("engine profile does not support current runtime")
 )
 
 type process interface {
@@ -423,7 +424,7 @@ func (m *Manager) Snapshot(id string) (supervisor.Snapshot, error) {
 
 func (m *Manager) resolveConfig(profile engineprofile.Profile) (supervisor.Config, error) {
 	if !containsString(profile.Runtime.GOOS, runtime.GOOS) || !containsString(profile.Runtime.GOARCH, runtime.GOARCH) {
-		return supervisor.Config{}, fmt.Errorf("engine profile %q does not support current runtime %s/%s", profile.ID, runtime.GOOS, runtime.GOARCH)
+		return supervisor.Config{}, fmt.Errorf("%w: engine profile %q does not support current runtime %s/%s", ErrUnsupportedRuntime, profile.ID, runtime.GOOS, runtime.GOARCH)
 	}
 	profileRoot, err := safePath(m.root, filepath.Join(m.root, profile.ID))
 	if err != nil {
