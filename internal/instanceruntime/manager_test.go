@@ -730,6 +730,50 @@ func TestManagerCloseCancelsStartupReadinessAndStopsProcess(t *testing.T) {
 	}
 }
 
+func TestManagerStopsProcessWhenDesiredStateChangesDuringStartup(t *testing.T) {
+	readiness := engineprofile.Readiness{
+		Kind: "http", Address: "127.0.0.1:1", Path: "/ready", TimeoutSeconds: 30,
+	}
+	manager, instances, _, _ := setupRuntime(t, readiness)
+	fake := &fakeProcess{}
+	manager.newProcess = func(supervisor.Config) (process, error) { return fake, nil }
+
+	startResult := make(chan error, 1)
+	go func() { startResult <- manager.Start("world-1") }()
+	deadline := time.Now().Add(2 * time.Second)
+	for !fake.Snapshot().Running && time.Now().Before(deadline) {
+		time.Sleep(5 * time.Millisecond)
+	}
+	if !fake.Snapshot().Running {
+		t.Fatal("instance process did not start")
+	}
+
+	if _, err := instances.SetDesired("world-1", instance.DesiredStopped); err != nil {
+		t.Fatalf("set desired stopped during startup: %v", err)
+	}
+	select {
+	case err := <-startResult:
+		if !errors.Is(err, ErrStartCanceled) {
+			t.Fatalf("Start error=%v; want ErrStartCanceled", err)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("Start did not finish after desired state changed")
+	}
+	if fake.Snapshot().Running {
+		t.Fatal("process remained running after desired state changed during startup")
+	}
+	record, err := instances.Get("world-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if record.Desired != instance.DesiredStopped || record.Observed != instance.StateStopped {
+		t.Fatalf("instance state after startup cancellation: %#v", record)
+	}
+	if _, err := manager.Snapshot("world-1"); !errors.Is(err, ErrNotManaged) {
+		t.Fatalf("Snapshot error=%v; want ErrNotManaged after process cleanup", err)
+	}
+}
+
 func TestStartReportsMissingEngineExecutePermission(t *testing.T) {
 	manager, _, _, root := setupRuntime(t)
 	executable := filepath.Join(root, "demo-engine", "engine")
