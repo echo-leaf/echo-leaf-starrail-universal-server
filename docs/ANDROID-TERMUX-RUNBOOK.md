@@ -9,7 +9,7 @@ From the repository directory in Termux:
 ```sh
 mkdir -p "$HOME/sus/scripts"
 go build -trimpath -o "$HOME/sus/sus-server" ./cmd/server
-cp scripts/termux-start.sh scripts/termux-stop.sh scripts/termux-status.sh "$HOME/sus/scripts/"
+cp scripts/termux-start.sh scripts/termux-stop.sh scripts/termux-status.sh scripts/termux-update.sh "$HOME/sus/scripts/"
 chmod 700 "$HOME/sus/sus-server" "$HOME/sus/scripts/"*.sh
 install -m 700 scripts/susctl.sh "$PREFIX/bin/susctl"
 ```
