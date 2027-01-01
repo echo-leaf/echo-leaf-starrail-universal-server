@@ -40,16 +40,14 @@ chmod 700 "$SUS_HOME" "$BACKUP_DIR"
 if ! mkdir "$UPDATE_LOCK" 2>/dev/null; then
   fail "another update is already in progress"
 fi
-cleanup() { rmdir "$UPDATE_LOCK" 2>/dev/null || true; }
-trap cleanup EXIT
-
-if [[ -d "$LIFECYCLE_LOCK" ]]; then
+if ! mkdir "$LIFECYCLE_LOCK" 2>/dev/null; then
   fail "a start/stop operation is already in progress; retry after it finishes"
 fi
-if ! mkdir "$LIFECYCLE_LOCK" 2>/dev/null; then
-  fail "could not acquire lifecycle lock"
-fi
-rmdir "$LIFECYCLE_LOCK"
+cleanup() {
+  rmdir "$LIFECYCLE_LOCK" 2>/dev/null || true
+  rmdir "$UPDATE_LOCK" 2>/dev/null || true
+}
+trap cleanup EXIT
 
 stamp="$(date +%Y%m%d-%H%M%S)"
 backup="$BACKUP_DIR/sus-server.$stamp"
