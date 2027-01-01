@@ -71,11 +71,15 @@ sleep 2
 exit 0
 EOF
 chmod 700 "$FAKE_BIN_DIR/curl"
+mkdir -p "$SUS_HOME/logs"
+head -c 2097152 /dev/zero > "$SUS_HOME/logs/sus.log"
 if HOME="$HOME" SUS_HOME="$SUS_HOME" SUS_BIN="$SUS_BIN" PATH="$FAKE_BIN_DIR:$PATH" bash "$ROOT/scripts/termux-start.sh" >"$TMP/start-false-health.out" 2>&1; then
   fail "start helper reported ready after its launched process exited"
 fi
 grep -q "launched SUS process exited or changed identity" "$TMP/start-false-health.out" || { cat "$TMP/start-false-health.out" >&2; fail "start helper did not reject an unrelated healthy endpoint"; }
 [[ ! -e "$SUS_HOME/sus.pid" ]] || fail "start helper retained PID file for an exited child"
+[[ -s "$SUS_HOME/logs/sus.log.1" ]] || fail "start helper did not rotate a full historical log"
+[[ -e "$SUS_HOME/logs/sus.log" ]] || fail "start helper did not create a fresh active log"
 
 
 # The read-only status helper reports a healthy service and fails closed when
