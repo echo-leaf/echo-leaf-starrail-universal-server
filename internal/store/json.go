@@ -99,7 +99,7 @@ func (s *JSON) Put(id string, value json.RawMessage) error {
 	// Preserve the current known-good store before replacing it. The backup
 	// is deliberately one generation: recovery must be explicit, not silent.
 	previous, err := os.ReadFile(s.path)
-	if err == nil {
+	if err == nil && len(previous) > 0 {
 		var previousRecords map[string]json.RawMessage
 		if err := json.Unmarshal(previous, &previousRecords); err != nil || previousRecords == nil {
 			return errors.New("refusing to overwrite an invalid profile store")
@@ -107,7 +107,7 @@ func (s *JSON) Put(id string, value json.RawMessage) error {
 		if _, err := writeAtomicFile(s.path+".bak", previous, ".profiles-backup-*.tmp"); err != nil {
 			return fmt.Errorf("write profile backup (main store was not changed): %v", err)
 		}
-	} else if !errors.Is(err, os.ErrNotExist) {
+	} else if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
 
