@@ -70,4 +70,35 @@ fi
 grep -q "launched SUS process exited or changed identity" "$TMP/start-false-health.out" || { cat "$TMP/start-false-health.out" >&2; fail "start helper did not reject an unrelated healthy endpoint"; }
 [[ ! -e "$SUS_HOME/sus.pid" ]] || fail "start helper retained PID file for an exited child"
 
+
+# The read-only status helper reports a healthy service and fails closed when
+# the health endpoint is unavailable. It must not require optional jq tooling.
+STATUS_CURL_DIR="$TMP/status-curl-bin"
+mkdir -p "$STATUS_CURL_DIR" "$SUS_HOME/data" "$SUS_HOME/engines"
+cat > "$STATUS_CURL_DIR/curl" <<'EOF'
+#!/usr/bin/env bash
+set -euo pipefail
+url="${!#}"
+case "$url" in
+  */health)
+    [[ "${FAKE_CURL_FAIL_HEALTH:-0}" != "1" ]] || exit 22
+    printf '{"service":"SUS","status":"ok"}'
+    ;;
+  */api/runtime)
+    printf '{"goos":"android","goarch":"arm64"}'
+    ;;
+  *)
+    exit 22
+    ;;
+esac
+EOF
+chmod 700 "$STATUS_CURL_DIR/curl"
+HOME="$HOME" SUS_HOME="$SUS_HOME" SUS_BIN="$SUS_BIN" PATH="$STATUS_CURL_DIR:$PATH" bash "$ROOT/scripts/termux-status.sh" >"$TMP/status-ok.out" 2>&1
+grep -q "health endpoint responded" "$TMP/status-ok.out" || fail "status helper did not report healthy endpoint"
+grep -q "runtime diagnostics endpoint responded" "$TMP/status-ok.out" || fail "status helper did not report runtime diagnostics"
+if HOME="$HOME" SUS_HOME="$SUS_HOME" SUS_BIN="$SUS_BIN" PATH="$STATUS_CURL_DIR:$PATH" FAKE_CURL_FAIL_HEALTH=1 bash "$ROOT/scripts/termux-status.sh" >"$TMP/status-fail.out" 2>&1; then
+  fail "status helper returned success when health endpoint was unavailable"
+fi
+grep -q "health endpoint did not respond" "$TMP/status-fail.out" || fail "status helper did not explain failed health check"
+
 echo "Termux helper lifecycle safety tests passed."
