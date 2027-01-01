@@ -68,25 +68,25 @@ The start helper creates a random 256-bit token at `$HOME/sus/control-token` wit
 
 To update SUS without manually replacing the live executable, first place a **trusted native Android ARM64 candidate** in Termux private storage. The updater does not download files or infer trust from a filename; it requires the expected SHA-256 supplied by the operator.
 
-The GitHub Actions workflow attaches a SHA-256 file to each platform build artifact. For this phone, use only the **\`sus-android-arm64\`** artifact from a successful workflow run for the exact commit you intend to install; do not use \`sus-linux-arm64\` (that binary targets Linux/PRoot, not native Android).
+The GitHub Actions workflow attaches a SHA-256 file to each platform build artifact. For this phone, use only the **`sus-android-arm64`** artifact from a successful workflow run for the exact commit you intend to install; do not use `sus-linux-arm64` (that binary targets Linux/PRoot, not native Android).
 
-After downloading and extracting the artifact ZIP, copy both \`sus-android-arm64\` and \`sus-android-arm64.sha256\` into Termux private storage (for example, \`$HOME/sus/\`). From that directory, verify the downloaded binary:
+After downloading and extracting the artifact ZIP, copy both `sus-android-arm64` and `sus-android-arm64.sha256` into Termux private storage (for example, `$HOME/sus/`). From that directory, verify the downloaded binary:
 
-\`\`\`sh
+```sh
 cd "$HOME/sus"
 sha256sum -c sus-android-arm64.sha256
 chmod 700 sus-android-arm64
-\`\`\`
+```
 
-Only continue if the checksum command prints \`sus-android-arm64: OK\`. Then perform the update explicitly:
+Only continue if the checksum command prints `sus-android-arm64: OK`. Then perform the update explicitly:
 
-\`\`\`sh
+```sh
 susctl update "$HOME/sus/sus-android-arm64" <64-character-sha256>
-\`\`\`
+```
 
-Replace the placeholder with the 64-character digest shown inside the matching \`.sha256\` file. The updater independently checks that digest again before stopping SUS, creates and verifies a timestamped backup, stages the candidate beside the live binary, gracefully stops SUS, atomically replaces the executable, and starts it with the normal health check. If the new binary fails startup/readiness, it attempts to stop it, restores the previous binary, and starts the previous version. It retains the three newest updater backups. Concurrent start/stop/restart operations are blocked while an update is in progress.
+Replace the placeholder with the 64-character digest shown inside the matching `.sha256` file. The updater independently checks that digest again before stopping SUS, creates and verifies a timestamped backup, stages the candidate beside the live binary, gracefully stops SUS, atomically replaces the executable, and starts it with the normal health check. If the new binary fails startup/readiness, it attempts to stop it, restores the previous binary, and starts the previous version. It retains the three newest updater backups. Concurrent start/stop/restart operations are blocked while an update is in progress.
 
-Do not run an update from an untrusted artifact. Keep the backup directory (\`$HOME/sus/backups\`) until the new version has been checked. The updater changes only the SUS executable; it does not migrate or rewrite application data. It deliberately does not force-kill a process if graceful shutdown fails.
+Do not run an update from an untrusted artifact. Keep the backup directory (`$HOME/sus/backups`) until the new version has been checked. The updater changes only the SUS executable; it does not migrate or rewrite application data. It deliberately does not force-kill a process if graceful shutdown fails.
 ## 4. Background operation on Vivo / Android 14
 
 In Android Settings, open Termux's app settings and:
