@@ -142,6 +142,7 @@ if HOME="$UPDATE_HOME" SUS_HOME="$UPDATE_SUS" SUS_BIN="$UPDATE_SUS/sus-server" S
   fail "updater ignored an active lifecycle lock"
 fi
 [[ ! -e "$UPDATE_SUS/.update.lock" ]] || fail "updater left a stale update lock after lifecycle contention"
+[[ -d "$UPDATE_SUS/.lifecycle.lock" ]] || fail "updater removed another operation's lifecycle lock"
 rmdir "$UPDATE_SUS/.lifecycle.lock"
 HOME="$UPDATE_HOME" SUS_HOME="$UPDATE_SUS" SUS_BIN="$UPDATE_SUS/sus-server" SUS_SCRIPT_DIR="$UPDATE_SCRIPTS" CALL_LOG="$CALL_LOG" bash "$ROOT/scripts/termux-update.sh" "$TMP/candidate" "$new_digest" >"$TMP/update-ok.out" 2>&1
 grep -Fx stop "$CALL_LOG" >/dev/null || fail "updater did not call graceful stop"
