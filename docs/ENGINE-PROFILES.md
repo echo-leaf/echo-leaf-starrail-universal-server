@@ -4,26 +4,31 @@ Engine profiles are versioned, declarative descriptions of an external engine. T
 
 ## Persistence and validation
 
-The `internal/engineprofile` package validates a profile before storing it under the `engine-profile:` key prefix in the existing durable JSON store. The repository supports create, get, and list operations. Reads validate the record again, reject unknown JSON fields, and ensure that the ID in the record matches its storage key.
+Profiles are stored under the `engine-profile:` key prefix in the existing durable JSON store. The repository supports create, get, and list operations. Reads validate records again, reject unknown JSON fields, and ensure the stored ID matches the storage key.
 
-The repository does not download artifacts, install dependencies, expand environment variables, invoke a shell, or execute the configured launch command. Authenticated HTTP endpoints expose create, get, and list operations under `/api/engine-profiles`. An HTTPS artifact URL and SHA-256 digest are metadata only; a future installer must independently enforce operator approval, digest verification, safe extraction, and destination confinement.
+Authenticated endpoints expose:
+- `GET /api/engine-profiles`
+- `POST /api/engine-profiles`
+- `GET /api/engine-profiles/{id}`
 
-A single repository instance should be shared by callers in one SUS process. The underlying store does not offer cross-process compare-and-swap or transactions.
+A profile declares its schema version, stable ID, engine version and license, supported GOOS/GOARCH values, artifact URL/revision/SHA-256 metadata, optional dependencies and relative data paths, launch executable/arguments/working directory, readiness probe, and graceful-stop timeout.
 
-## Profile fields
+The artifact URL and digest are metadata only. SUS does not download artifacts, install dependencies, expand environment variables, invoke a shell, or execute installer scripts. Operators must install the engine themselves beneath:
 
-A profile describes:
-- schema version and stable ID;
-- engine version and license;
-- supported GOOS/GOARCH targets;
-- artifact URL, immutable revision, and SHA-256 digest;
-- declared dependencies and relative data paths;
-- executable, arguments, and working directory;
-- readiness probe kind and timeout;
-- graceful-stop timeout.
+```text
+$SUS_ENGINE_ROOT/<profile-id>/
+```
 
-Only Android/Linux and the currently enumerated architecture values are accepted by the v1 validator. Launch executable, working-directory, required, and data paths must be relative to the installed profile root and are checked for traversal; absolute executable paths are rejected at profile creation rather than deferred until runtime. Readiness is limited to process, HTTP, or TCP; arbitrary shell-based checks are not accepted.
+## Runtime integration
 
-## Current boundary
+When `SUS_ENGINE_ROOT` is configured to an existing directory, the server enables the per-instance runtime manager. An instance can then be started, stopped, and inspected through the authenticated endpoints documented in [INSTANCE-REPOSITORY.md](INSTANCE-REPOSITORY.md).
 
-This layer provides validated durable metadata only. It does not establish that an artifact is trustworthy, compatible with a specific device, safe to run, or compatible with any game client. Instance creation through the production server now requires an existing engine profile ID. Per-instance process management, artifact installation, runtime readiness probes, and end-to-end client compatibility remain separate work.
+Before launch, SUS checks that the profile supports the current GOOS/GOARCH, that the executable exists and is executable, and that executable/working-directory paths resolve beneath the profile installation directory. Symlink escapes are rejected.
+
+Readiness supports process, HTTP, and TCP probes. HTTP probes accept only 2xx responses and do not follow redirects. HTTP/TCP targets must be localhost or a loopback IP; arbitrary public network targets are rejected. Startup timeouts and graceful-stop timeouts are bounded.
+
+## Security and compatibility boundary
+
+The runtime launches the configured executable directly with its declared argument vector; it does not invoke a shell. SUS can stop only child processes started by the current SUS process. It never signals a PID loaded from persistent metadata.
+
+A successful profile validation or process readiness check does not establish that an artifact is trustworthy, compatible with a particular device beyond its declared platform, or compatible with any game client. Cross-compilation is not a substitute for real-device testing. No client protocol, proprietary asset support, or game-client compatibility is implied.
