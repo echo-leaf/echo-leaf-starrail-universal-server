@@ -175,7 +175,13 @@ func (m *Manager) Start(id string) error {
 	}
 	currentRecord, recordErr := m.instances.Get(id)
 	if recordErr != nil {
-		stopErr := proc.Stop(5 * time.Second)
+		stopTimeout := 5 * time.Second
+	if recordErr == nil {
+		if profile, err := m.profiles.Get(record.ProfileID); err == nil && profile.Stop.TimeoutSeconds > 0 {
+			stopTimeout = time.Duration(profile.Stop.TimeoutSeconds) * time.Second
+		}
+	}
+	stopErr := proc.Stop(stopTimeout)
 		observed := instance.StateCrashed
 		if !proc.Snapshot().Running {
 			delete(m.processes, id)
