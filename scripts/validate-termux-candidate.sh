@@ -114,8 +114,8 @@ auth_code="$(curl --silent --output /dev/null --write-out '%{http_code}' --max-t
 [[ "$auth_code" == "401" ]] || { echo "Unauthenticated instance API returned $auth_code, expected 401." >&2; exit 1; }
 instances_json="$(curl --silent --show-error --fail --max-time 3 -H "Authorization: Bearer $TOKEN" "http://$CANDIDATE_ADDR/api/instances")"
 profiles_json="$(curl --silent --show-error --fail --max-time 3 -H "Authorization: Bearer $TOKEN" "http://$CANDIDATE_ADDR/api/engine-profiles")"
-[[ "$instances_json" == \[* ]] || { echo "Authenticated instance API did not return a JSON array." >&2; exit 1; }
-[[ "$profiles_json" == \[* ]] || { echo "Authenticated engine-profile API did not return a JSON array." >&2; exit 1; }
+[[ "$instances_json" == *\"instances\"* ]] || { echo "Authenticated instance API did not return the expected instances object." >&2; exit 1; }
+[[ "$profiles_json" == *\"engine_profiles\"* ]] || { echo "Authenticated engine-profile API did not return the expected engine_profiles object." >&2; exit 1; }
 echo "Candidate health, Android ARM64 diagnostics, authentication, and read-only instance/profile APIs passed."
 
 echo "[6/6] Stopping the candidate and verifying production service isolation..."
