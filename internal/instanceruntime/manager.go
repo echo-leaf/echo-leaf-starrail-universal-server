@@ -489,6 +489,15 @@ func (m *Manager) reconcileExit(id string, proc process) bool {
 	if err != nil {
 		return false
 	}
+	if record.Desired == instance.DesiredStopped {
+		if record.Observed != instance.StateStopped {
+			if _, err := m.instances.SetObserved(id, instance.StateStopped, ""); err != nil {
+				return false
+			}
+		}
+		delete(m.processes, id)
+		return true
+	}
 	if record.Desired != instance.DesiredRunning {
 		return true
 	}
