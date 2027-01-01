@@ -5,6 +5,7 @@ umask 077
 SUS_HOME="${SUS_HOME:-$HOME/sus}"
 SUS_BIN="${SUS_BIN:-$SUS_HOME/sus-server}"
 SUS_DATA_DIR="${SUS_DATA_DIR:-$SUS_HOME/data}"
+SUS_MANIFEST="${SUS_MANIFEST:-$SUS_HOME/manifest.json}"
 SUS_ENGINE_ROOT="${SUS_ENGINE_ROOT:-$SUS_HOME/engines}"
 SUS_ADDR="${SUS_ADDR:-127.0.0.1:8787}"
 LOG_DIR="$SUS_HOME/logs"
@@ -21,6 +22,11 @@ fi
 if [[ ! -x "$SUS_BIN" ]]; then
   echo "SUS binary missing or not executable: $SUS_BIN" >&2
   echo "Build/copy the native Android ARM64 binary there, then chmod +x it." >&2
+  exit 1
+fi
+if [[ ! -f "$SUS_MANIFEST" || ! -r "$SUS_MANIFEST" ]]; then
+  echo "SUS version manifest is missing or unreadable: $SUS_MANIFEST" >&2
+  echo "Copy internal/versioning/manifest.json to $SUS_HOME/manifest.json or set SUS_MANIFEST." >&2
   exit 1
 fi
 
@@ -93,7 +99,7 @@ if [[ -f "$PID_FILE" ]]; then
   rm -f "$PID_FILE"
 fi
 
-nohup env SUS_ADDR="$SUS_ADDR" SUS_DATA_DIR="$SUS_DATA_DIR" SUS_ENGINE_ROOT="$SUS_ENGINE_ROOT" SUS_CONTROL_TOKEN="$SUS_CONTROL_TOKEN" "$SUS_BIN" >>"$LOG_FILE" 2>&1 </dev/null &
+nohup env SUS_ADDR="$SUS_ADDR" SUS_DATA_DIR="$SUS_DATA_DIR" SUS_MANIFEST="$SUS_MANIFEST" SUS_ENGINE_ROOT="$SUS_ENGINE_ROOT" SUS_CONTROL_TOKEN="$SUS_CONTROL_TOKEN" "$SUS_BIN" >>"$LOG_FILE" 2>&1 </dev/null &
 pid=$!
 printf '%s\n' "$pid" > "$PID_FILE"
 chmod 600 "$PID_FILE"
