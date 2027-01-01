@@ -16,6 +16,13 @@ mkdir -p "$SUS_HOME"
 SUS_BIN="$SUS_HOME/sus-server"
 printf '#!/usr/bin/env sh\nexit 0\n' > "$SUS_BIN"
 chmod 700 "$SUS_BIN"
+printf '{"schema_version":1,"versions":[]}\n' > "$SUS_HOME/manifest.json"
+
+# Startup must fail closed when its required version manifest is missing.
+if HOME="$HOME" SUS_HOME="$SUS_HOME" SUS_BIN="$SUS_BIN" SUS_MANIFEST="$TMP/missing-manifest.json" bash "$ROOT/scripts/termux-start.sh" >"$TMP/start-no-manifest.out" 2>&1; then
+  fail "start helper accepted a missing version manifest"
+fi
+grep -q "version manifest is missing or unreadable" "$TMP/start-no-manifest.out" || fail "start helper did not explain missing manifest"
 
 # Both helpers must refuse to race an already-held lifecycle lock.
 mkdir "$SUS_HOME/.lifecycle.lock"
