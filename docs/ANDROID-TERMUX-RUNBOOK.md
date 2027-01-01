@@ -11,6 +11,7 @@ mkdir -p "$HOME/sus/scripts"
 go build -trimpath -o "$HOME/sus/sus-server" ./cmd/server
 cp scripts/termux-start.sh scripts/termux-stop.sh scripts/termux-status.sh "$HOME/sus/scripts/"
 chmod 700 "$HOME/sus/sus-server" "$HOME/sus/scripts/"*.sh
+install -m 700 scripts/susctl.sh "$PREFIX/bin/susctl"
 ```
 
 The stable installation layout is:
@@ -22,24 +23,29 @@ The stable installation layout is:
 - `$HOME/sus/control-token` — private API token, generated on first start.
 - `$HOME/sus/sus.pid` — managed service PID.
 - `$HOME/sus/scripts/` — start, stop, and read-only status helpers.
+- `$PREFIX/bin/susctl` — one-command service manager available on the Termux PATH.
 
 Avoid shared storage such as `/sdcard` for executables, data, or engine files; Android shared-storage mounts can restrict execution and Unix permissions.
 
 ## 2. Start, inspect, and stop
 
-Start SUS:
+The recommended everyday interface is the `susctl` command:
 
 ```sh
-"$HOME/sus/scripts/termux-start.sh"
+susctl start
+susctl status
+susctl logs
+susctl stop
+susctl restart
 ```
 
-Run the read-only diagnostic helper:
+- `start` starts SUS and checks readiness.
+- `status` performs read-only diagnostics.
+- `logs` follows the last 80 log lines; use `susctl logs 200` for more context.
+- `stop` requests a graceful stop and verifies process identity.
+- `restart` performs the same safe stop followed by start. If the stop or identity check fails, the restart stops rather than force-killing anything.
 
-```sh
-"$HOME/sus/scripts/termux-status.sh"
-```
-
-The status helper checks the PID identity, health endpoint, runtime diagnostics, data filesystem capacity, engine-root directory, and (when the local token is available) the authenticated instance inventory. It never signals or restarts a process. A warning is not necessarily a failure; investigate any `[FAIL]` line before relying on the service.
+The underlying helpers remain available directly at `$HOME/sus/scripts/`. The status helper checks the PID identity, health endpoint, runtime diagnostics, data filesystem capacity, engine-root directory, and (when the local token is available) the authenticated instance inventory. It never signals or restarts a process. A warning is not necessarily a failure; investigate any `[FAIL]` line before relying on the service.
 
 Inspect recent logs:
 
