@@ -13,6 +13,11 @@ PID_FILE="$SUS_HOME/sus.pid"
 TOKEN_FILE="$SUS_HOME/control-token"
 LOCK_DIR="$SUS_HOME/.lifecycle.lock"
 
+if [[ -d "$SUS_HOME/.update.lock" && "${SUS_UPDATE_IN_PROGRESS:-0}" != "1" ]]; then
+  echo "A SUS binary update is in progress; refusing concurrent lifecycle operation." >&2
+  exit 1
+fi
+
 if [[ ! -x "$SUS_BIN" ]]; then
   echo "SUS binary missing or not executable: $SUS_BIN" >&2
   echo "Build/copy the native Android ARM64 binary there, then chmod +x it." >&2
