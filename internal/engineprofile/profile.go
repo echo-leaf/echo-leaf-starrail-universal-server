@@ -67,7 +67,7 @@ type StopPolicy struct {
 }
 
 // Validate checks profile metadata before any operator-approved engine setup.
-// Paths are relative to the profile root unless Launch.Executable is absolute.
+// All launch and data paths are relative to the installed profile root.
 // The validator never expands variables, evaluates a shell, or downloads files.
 func (p Profile) Validate() error {
 	if p.SchemaVersion != 1 {
@@ -102,10 +102,11 @@ func (p Profile) Validate() error {
 	if strings.TrimSpace(p.Launch.Executable) == "" || strings.ContainsRune(p.Launch.Executable, 0) {
 		return errors.New("launch executable is required")
 	}
-	if !path.IsAbs(p.Launch.Executable) {
-		if err := validateRelativePath(p.Launch.Executable); err != nil {
-			return fmt.Errorf("launch executable: %w", err)
-		}
+	if path.IsAbs(p.Launch.Executable) {
+		return errors.New("launch executable must be relative to the installed profile root")
+	}
+	if err := validateRelativePath(p.Launch.Executable); err != nil {
+		return fmt.Errorf("launch executable: %w", err)
 	}
 	if err := validateOptionalRelativePath(p.Launch.WorkingDir); err != nil {
 		return fmt.Errorf("launch working_dir: %w", err)
