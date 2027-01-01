@@ -23,7 +23,7 @@ jobs:
       - name: Validate Termux helper shell syntax
         shell: bash
         run: |
-          for script in scripts/install-termux.sh scripts/termux-start.sh scripts/termux-stop.sh scripts/termux-status.sh scripts/susctl.sh scripts/termux-update.sh; do
+          for script in scripts/install-termux.sh scripts/validate-termux-candidate.sh scripts/termux-start.sh scripts/termux-stop.sh scripts/termux-status.sh scripts/susctl.sh scripts/termux-update.sh; do
             bash -n "$script"
           done
       - name: Test Termux helper lifecycle safety
