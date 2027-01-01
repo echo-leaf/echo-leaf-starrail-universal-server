@@ -76,7 +76,6 @@ func TestRejectsInvalidReadinessAddresses(t *testing.T) {
 	}
 }
 
-
 func TestAllowsLoopbackReadinessAddresses(t *testing.T) {
 	for _, address := range []string{"localhost:8080", "127.0.0.1:8080", "[::1]:8080"} {
 		p := validProfile()
