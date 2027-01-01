@@ -190,7 +190,11 @@ func (m *Manager) Start(id string) error {
 	}
 	if currentRecord.Desired != instance.DesiredRunning {
 		m.mu.Unlock()
-		return ErrStartCanceled
+		// The desired state may be changed directly through the repository/API
+		// while readiness is pending. Do not leave the newly started process
+		// running without a monitor when startup observes that cancellation.
+		stopErr := m.Stop(id)
+		return errors.Join(ErrStartCanceled, wrapOptionalError("stop instance after desired state changed during startup", stopErr))
 	}
 	if readinessErr != nil {
 		observed := instance.StateUnhealthy
