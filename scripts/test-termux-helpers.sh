@@ -120,6 +120,17 @@ if HOME="$HOME" SUS_HOME="$SUS_HOME" bash "$ROOT/scripts/susctl.sh" unknown >"$T
 fi
 grep -q "Unknown command" "$TMP/susctl-invalid.out" || fail "susctl did not explain an unknown command"
 
+# The unified manager must dispatch update arguments to the updater helper.
+mkdir -p "$SUS_HOME/scripts"
+cat > "$SUS_HOME/scripts/termux-update.sh" <<'EOF'
+#!/usr/bin/env bash
+printf '%s\\n' "$@" > "$UPDATE_ARGS_FILE"
+EOF
+chmod 700 "$SUS_HOME/scripts/termux-update.sh"
+UPDATE_ARGS_FILE="$TMP/susctl-update-args.out" HOME="$HOME" SUS_HOME="$SUS_HOME" bash "$ROOT/scripts/susctl.sh" update "$TMP/candidate" "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+[[ "$(sed -n '1p' "$TMP/susctl-update-args.out")" == "$TMP/candidate" ]] || fail "susctl did not pass the candidate path to updater"
+[[ "$(sed -n '2p' "$TMP/susctl-update-args.out")" == "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef" ]] || fail "susctl did not pass the expected digest to updater"
+
 
 # The updater rejects a bad digest before stopping the service or changing its binary.
 UPDATE_HOME="$TMP/update-home"
