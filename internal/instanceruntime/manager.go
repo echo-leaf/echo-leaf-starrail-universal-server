@@ -230,8 +230,9 @@ func (m *Manager) Stop(id string) error {
 	// A failed state write must not leave a process owned by this manager
 	// running. Record errors, but continue through the actual stop operation.
 	var stopErrors []error
-	if _, err := m.instances.SetDesired(id, instance.DesiredStopped); err != nil {
-		stopErrors = append(stopErrors, fmt.Errorf("set desired state: %w", err))
+	_, desiredErr := m.instances.SetDesired(id, instance.DesiredStopped)
+	if desiredErr != nil {
+		stopErrors = append(stopErrors, fmt.Errorf("set desired state: %w", desiredErr))
 	}
 	snapshot := proc.Snapshot()
 	if !snapshot.Running {
@@ -239,6 +240,11 @@ func (m *Manager) Stop(id string) error {
 		if record.Observed != instance.StateCrashed && record.Observed != instance.StateStopped {
 			if _, err := m.instances.SetObserved(id, instance.StateCrashed, processExitReason(snapshot)); err != nil {
 				stopErrors = append(stopErrors, fmt.Errorf("record exited instance: %w", err))
+			}
+		}
+		if desiredErr != nil {
+			if _, err := m.instances.SetDesired(id, instance.DesiredStopped); err != nil {
+				stopErrors = append(stopErrors, fmt.Errorf("retry desired stopped state: %w", err))
 			}
 		}
 		if _, err := m.instances.SetObserved(id, instance.StateStopped, ""); err != nil {
@@ -254,6 +260,11 @@ func (m *Manager) Stop(id string) error {
 	delete(m.processes, id)
 	if stopErr != nil {
 		stopErrors = append(stopErrors, fmt.Errorf("stop instance process: %w", stopErr))
+	}
+	if desiredErr != nil {
+		if _, err := m.instances.SetDesired(id, instance.DesiredStopped); err != nil {
+			stopErrors = append(stopErrors, fmt.Errorf("retry desired stopped state: %w", err))
+		}
 	}
 	lastError := ""
 	if stopErr != nil {
