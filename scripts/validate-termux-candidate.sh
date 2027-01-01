@@ -103,7 +103,7 @@ fi
 
 echo "[5/6] Checking Android runtime diagnostics and protected API routes..."
 runtime_json="$(curl --silent --show-error --fail --max-time 3 "http://$CANDIDATE_ADDR/api/runtime")"
-for expected in '"goos":"android"' '"goarch":"arm64"' '"class":"android-native"' '"termux":true' do
+for expected in '"goos":"android"' '"goarch":"arm64"' '"class":"android-native"' '"termux":true'; do
   [[ "$runtime_json" == *"$expected"* ]] || {
     echo "Runtime diagnostics did not contain expected field $expected" >&2
     printf '%s\n' "$runtime_json" >&2
