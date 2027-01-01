@@ -344,7 +344,6 @@ func TestJSONPutReportsCommitUncertainAfterRename(t *testing.T) {
 	}
 }
 
-
 func TestJSONPutInitializesExistingEmptyStore(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "profiles.json")
 	if err := os.WriteFile(path, nil, 0o600); err != nil {
