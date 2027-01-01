@@ -1221,3 +1221,18 @@ func TestStartRetainsProcessWhenRunningStatePersistenceFailsAndStopDoesNotStop(t
 		t.Fatal("manager retained ownership after process exit")
 	}
 }
+
+
+func TestManagerCloseIsIdempotentAndRejectsNewStarts(t *testing.T) {
+	manager, _, _, _ := setupRuntime(t)
+
+	if err := manager.Close(); err != nil {
+		t.Fatalf("first Close: %v", err)
+	}
+	if err := manager.Close(); err != nil {
+		t.Fatalf("second Close should be idempotent: %v", err)
+	}
+	if err := manager.Start("world-1"); !errors.Is(err, ErrManagerClosed) {
+		t.Fatalf("Start after Close error=%v, want ErrManagerClosed", err)
+	}
+}
